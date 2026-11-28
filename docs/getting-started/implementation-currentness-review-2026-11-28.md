@@ -5,7 +5,7 @@ description: Review AsiBackbone 7.5.6, NetCoreApplicationTemplate 2.11.12 and Re
 # Implementation Currentness Review: 2026-11-28
 
 **Review date:** 2026-11-28\
-**Review outcome:** Retain AsiBackbone `v7.0.0` and NetCoreApplicationTemplate `v2.11.2` as the reviewed Learning 1.7 implementation baselines.\
+**Review outcome:** Retain AsiBackbone `v7.0.0` and NetCoreApplicationTemplate `v2.11.2` as Learning's selected implementation baselines.\
 **Newer releases reviewed:** AsiBackbone [`v7.5.6`](https://github.com/AsiBackbone/AsiBackbone/releases/tag/v7.5.6), commit [`a3971f2c9c3d17e8ca5309892447f0cca09a0077`](https://github.com/AsiBackbone/AsiBackbone/commit/a3971f2c9c3d17e8ca5309892447f0cca09a0077); NetCoreApplicationTemplate [`v2.11.12`](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/tag/v2.11.12), commit [`f8520af7173b9ca73711681f6e72fdd2cf1afa71`](https://github.com/AsiBackbone/NetCoreApplicationTemplate/commit/f8520af7173b9ca73711681f6e72fdd2cf1afa71); and ReferenceApplication [`v1.0.4`](https://github.com/AsiBackbone/ReferenceApplication/releases/tag/v1.0.4), commit [`229a748a020f897cd97fa04297f25ad91728b79e`](https://github.com/AsiBackbone/ReferenceApplication/commit/229a748a020f897cd97fa04297f25ad91728b79e)
 
 Learning releases are archival documentation-and-samples snapshots. A newer compatible implementation release does not silently redefine an already reviewed teaching boundary. This review checks whether the newer releases invalidate Learning's selected pins; it does not claim that `v7.0.0` or `v2.11.2` is the newest recommended dependency for a new production application.
