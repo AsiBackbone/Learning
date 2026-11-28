@@ -104,7 +104,7 @@ area solely for breadth:
    synchronize citation metadata and verify the documentation/sample license boundary;
    only propose new automation if that review exposes a repeatable failure mode.
 
-The 2026-11-21 [Implementation Currentness Review](docs/getting-started/implementation-currentness-review-2026-11-21.md) completed the implementation-reference checkpoint for Learning 1.7. It retained the reviewed AsiBackbone `v7.0.0` and NetCoreApplicationTemplate `v2.11.2` boundaries after checking the published 7.5.4 and 2.11.11 releases, and confirmed that the foundational paths and production-host bridge remain accurate within those explicit archival pins. A later material implementation change or Learning archival release reopens the checkpoint.
+The 2026-11-28 [Implementation Currentness Review](docs/getting-started/implementation-currentness-review-2026-11-28.md) completed the latest implementation-reference checkpoint for Learning 1.7. It retained the reviewed AsiBackbone `v7.0.0` and NetCoreApplicationTemplate `v2.11.2` boundaries after checking published AsiBackbone 7.5.6, NCAT 2.11.12 and ReferenceApplication 1.0.4, and confirmed that the foundational paths and production-host bridge remain accurate within those explicit archival pins. A later material implementation change or Learning archival release reopens the checkpoint.
 
 ---
 
