@@ -41,6 +41,12 @@
 # including inside GitHub Actions runners.
 *.sh        text eol=lf
 
+# DocFX template overrides render byte-for-byte into the built site. The
+# Content Security Policy pins the SHA-256 of the inline theme script rendered
+# from _master.tmpl, so a CRLF checkout would build a script that no longer
+# matches the hash.
+docs/templates/**   text eol=lf
+
 *.cmd       text eol=crlf
 *.bat       text eol=crlf
 *.ps1       text eol=crlf

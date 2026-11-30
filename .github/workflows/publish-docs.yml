@@ -14,6 +14,7 @@ on:
       - 'tools/validate-doc-metadata.cs'
       - 'tools/validate-docfx-template-baseline.cs'
       - 'scripts/Ensure-PublishedHtmlMetadata.ps1'
+      - 'scripts/Test-ContentSecurityPolicy.ps1'
       - 'scripts/Validate-LearningReleaseMarkers.ps1'
       - 'eng/published-learning-baseline.json'
       - '.config/dotnet-tools.json'
@@ -69,6 +70,10 @@ jobs:
       - name: Ensure published HTML metadata
         shell: pwsh
         run: ./scripts/Ensure-PublishedHtmlMetadata.ps1 -SiteDirectory ./docs/_site
+
+      - name: Validate Content Security Policy in layout and published pages
+        shell: pwsh
+        run: ./scripts/Test-ContentSecurityPolicy.ps1 -SiteDirectory ./docs/_site
 
       - name: Validate archive and review markers in generated HTML
         shell: pwsh
