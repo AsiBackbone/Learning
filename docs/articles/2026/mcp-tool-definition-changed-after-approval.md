@@ -24,7 +24,7 @@ x_question: What does your MCP host do when an approved tool changes?
 
 **Sample scope:** The billing server, the `invoice.lookup` tool, its reviewers, and the policy version are fictional. The code is a hypothetical, non-exploitable illustration of a host-side check. It does not call a real MCP server, does not depend on any MCP SDK, and is not a security product. The Model Context Protocol specification and Microsoft's Agent Governance Toolkit are real and are cited as primary sources; they are summarized in the article's own words. This article does not claim that every MCP host needs the approach shown, that Microsoft's toolkit is required or certified for any purpose, or that any check eliminates prompt injection.
 
-**Verification:** The example in the [appendix](#appendix-complete-code) was compiled, and its 20 test cases were run on .NET 10; the appendix records the [environment and command](#environment-used-for-verification). With the drift rejection removed, six of those tests fail, as described [there](#what-the-tests-show). External sources were last verified on November 30, 2026.
+**Verification:** The example in the [appendix](#appendix-complete-code) was compiled, and its 21 test cases were run on .NET 10; the appendix records the [environment and command](#environment-used-for-verification). With the approval-and-contract rejection step removed, seven of those tests fail, as described [there](#what-the-tests-show). External sources were last verified on November 30, 2026.
 
 **License:** Original prose is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), and original code examples are additionally offered under the [MIT License](https://opensource.org/license/mit), as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md). Third-party material, where identified, remains under its original license.
 
@@ -36,7 +36,7 @@ x_question: What does your MCP host do when an approved tool changes?
 
 Traditional application integrations often treat their available operations as a fairly stable, build-time contract. With MCP, a host can learn its tools at run time. It connects to a server, asks for the list, and can show the model each tool's name, description, and input schema. A reviewer, an allowlist, or a policy may decide which tools to expose when the host starts or the server is first connected.
 
-The [MCP specification (2026-07-28)](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) allows the set of tools and their returned definitions to change over time. A server that declares the `listChanged` tools capability should send `notifications/tools/list_changed` to clients that opened a `subscriptions/listen` stream with `toolsListChanged: true`, and those clients can then request the list again. The notification does not say which tool or which field changed, so the client must compare the refreshed definitions with the ones it reviewed. A client that never opened that stream receives no notification at all. Servers also change for ordinary reasons: a new release, a configuration change, a different deployment behind the same address. So the definition a person approved and the definition presented to the model, or relied on, at the next call are separate facts. A host that checks only the first can miss a change that happened before the call.
+The [MCP specification (2026-07-28)](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) allows the set of tools and their returned definitions to change over time. Delivery is opt-in. The specification says a server that declared the `listChanged` tools capability "SHOULD" send `notifications/tools/list_changed` to clients that opened a `subscriptions/listen` stream with `toolsListChanged: true`, and those clients can then request the list again. The notification does not say which tool or which field changed, so the client must compare the refreshed definitions with the ones it reviewed. A client that never opened that stream receives no notification at all. Servers also change for ordinary reasons: a new release, a configuration change, a different deployment behind the same address. So the definition a person approved and the definition presented to the model, or relied on, at the next call are separate facts. A host that checks only the first can miss a change that happened before the call.
 
 Two kinds of drift matter here and are often confused:
 
@@ -113,7 +113,7 @@ The table shows why no single check is enough. A fingerprint of the definition c
 
 ## 3. What a Definition Fingerprint Can and Cannot Tell You
 
-A **definition fingerprint** is a hash of the parts of a tool definition that a reviewer relied on, recorded at approval and recomputed later. If the hashes differ, the definition changed.
+A **definition fingerprint** is a hash of the parts of a tool definition that a reviewer relied on, recorded at approval and recomputed later. If the hashes differ, at least one hashed field, or its representation under the chosen canonicalization rules, changed. That is not the same as a change in meaning.
 
 ### What it can tell you
 
@@ -125,7 +125,7 @@ Which parts to hash is a policy decision. The example hashes only the descriptio
 
 ### What it cannot tell you
 
-- **Who sent it.** A hash of what arrived says nothing about where it came from. Server identity comes from the connection: transport authentication, the configured endpoint, or how a local process was launched. A name the host gives a connection, such as `billing`, is not an identity either: if that connection is later pointed at a different endpoint or authenticates a different server, an approval keyed by the name alone would silently carry over. The example therefore binds each approval to a `ServerConnection` record: the label, the endpoint the host dialed, and the identity its transport authentication accepted. The host derives all three from its own configuration and the authenticated channel, never from what the server says about itself. A retargeted connection is unapproved, and the call is sent only on the connection whose definition was checked. The example takes that record as given; establishing it, for example by validating a TLS certificate or a token's issuer and audience, is the transport's job.
+- **Who sent it.** A hash of what arrived says nothing about where it came from. Server identity comes from the connection: transport authentication, the configured endpoint, or how a local process was launched. A name the host gives a connection, such as `billing`, is not an identity either: if that connection is later pointed at a different endpoint or authenticates a different server, an approval keyed by the name alone would silently carry over. The example therefore binds each approval to a `ServerConnection` record: the label, the endpoint the host dialed, and the identity its transport authentication accepted. The host derives all three from its own configuration and the authenticated channel, never from what the server says about itself. A retargeted connection is unapproved, and the call is sent only on the connection whose definition was checked. The example takes that record as given; establishing it, for example by validating a TLS certificate or a token's issuer and audience, is the transport's job. Its `AuthenticatedIdentity` is the host's own representation of what that validation established, not a substitute for it. Which fields make up a connection identity is deployment-specific. The three-field record is only the example's approval scope; a production host may also need tenant, authorization context, token issuer and audience, certificate or public-key identity, workload identity, negotiated protocol version, or local package provenance. Prefer stable, normalized identifiers over display strings.
 - **Whether the fingerprint itself is authentic.** An unkeyed hash is a content identifier, not a signature or a message authentication code. Protect the approval store and its fingerprints with the same access control and integrity protection as the approval decision itself. Because the hashes are change indicators rather than secrets, the example compares them as ordinary strings; a design that turns a MAC or signature into an authentication decision should use that construction's own verification method.
 - **What the server will do.** The server's code can change while its metadata stays the same. A matching fingerprint is not evidence about run-time behavior.
 - **Whether the original was safe.** If the reviewed definition was already misleading, a matching fingerprint just confirms that it is still misleading in the same way.
@@ -175,19 +175,19 @@ A host needs a written policy for what happens when a fingerprint differs. A rea
 | Change | Suggested handling | Why |
 | --- | --- | --- |
 | Tool not in the approval record, the same name from another server connection, or a known connection retargeted to a different endpoint or authenticated identity | Do not expose; reject calls | Nothing was reviewed for that server |
-| Description changed | Reject calls until re-reviewed | The model reads it as instructions about the tool |
-| Input schema changed (properties, types, patterns, required fields) | Reject calls until re-reviewed | The arguments the model can produce have changed |
+| Description changed | Reject calls until the change is reviewed and a new approval is recorded | The model reads it as instructions about the tool |
+| Input schema changed (properties, types, patterns, required fields) | Reject calls until the change is reviewed and a new approval is recorded | The arguments the model can produce have changed |
 | Output schema changed | Re-review if the host or downstream consumers rely on structured results | The meaning of returned data may have changed |
 | Annotations changed | Re-review if your policy uses them; otherwise record | The specification already says not to trust them from untrusted servers |
 | Title or icons changed | Policy may allow; record the change | Possibly presentation only, but only if the host, model, reviewer, and user do not rely on the field for tool selection, consent, routing, or audit interpretation |
 | Only the JSON serialization differs, in ways the chosen canonicalization removes | Allow | The canonical form is unchanged |
-| Server unreachable or list unavailable | Fail closed for that server's tools | The host cannot check what it would be calling |
+| Server unreachable or list unavailable | Fail closed for that server's tools | The host cannot establish that the available definition meets its freshness and approval policy |
 
 These are suggested host policies, not protocol requirements. The last row in particular is a conservative choice; a host may instead allow a narrowly defined cached mode when its threat model, cache lifetime, and availability needs justify it.
 
 The example implements only part of this table. It carries and hashes the description and input schema; it does not carry `outputSchema`, annotations, or icons, so it cannot detect changes to them. It leaves the title out of the fingerprint, so a title-only change is allowed. That is a policy choice: if your users choose tools by title in a consent dialog, include the title.
 
-"Reject until re-reviewed" should be quick to resolve. Show the reviewer the old and new definitions side by side, and record a new approval with a new fingerprint. If re-review is slow, people will find ways around it.
+Review and approval are separate steps: a reviewer inspects the change and may reject it, and only a newly recorded approval, with a new fingerprint, lets calls resume. That loop should be quick. Show the reviewer the old and new definitions side by side. If review is slow, people will find ways around it.
 
 ### Where the change is noticed
 
@@ -197,7 +197,7 @@ Three definitions can be in play for one call:
 - the definition **presented** to the model when it proposed the call;
 - the **current** definition the host relies on when it decides whether to send the call.
 
-Ideally, the host compares a refreshed definition with the approval *before* exposing it to the model. A host can do that when it receives `notifications/tools/list_changed` or when it refreshes the list for another reason. That keeps unreviewed text away from the model in the first place. Notifications are not enough on their own: a client receives them only on a subscription it opened, they can be missed, and some servers change definitions without sending them.
+Ideally, the host compares a refreshed definition with the approval *before* exposing it to the model. A host can do that when it receives `notifications/tools/list_changed` or when it refreshes the list for another reason. That keeps unreviewed text away from the model in the first place. Notifications are not enough on their own: a client receives them only on a subscription it opened, delivery or processing can fail, and a defective or noncompliant server could change a definition without sending one.
 
 The call-time comparison is still needed, but it is the last execution boundary. It cannot undo the influence of unreviewed metadata the model has already read. So at the call, the host checks both the presented and the current definition against the approval:
 
@@ -206,6 +206,8 @@ The call-time comparison is still needed, but it is the last execution boundary.
 
 The example does exactly that: `Invoke` takes the presented and the current definition, and one test shows a proposal made from a changed description being rejected even though the current definition matches the approval again. It also rejects a call when the presented and current definitions came from different connections.
 
+The stale-proposal check is only as good as its input. The presented definition must be the one actually sent to the model: the host captures it, or its fingerprint, when it builds the model's tool list, binds it to that model turn (for example, by storing it with the turn or tool-call identifier), and retrieves it from there when the proposal arrives. If the host instead reads its catalog again at call time and passes that as the presented definition, the check silently becomes a second check of the current definition, and a proposal made from unreviewed text gets through. The example gate cannot tell the difference; it trusts its caller to supply the bound value.
+
 ### Freshness is the caller's job
 
 Comparing fingerprints proves nothing if the definition being compared is stale. The example's gate checks the definitions its caller passes in; it does not fetch `tools/list` itself. If the caller passes the cached result of an earlier `tools/list`, the server may already have changed its definition, and rehashing the unchanged in-memory copy will still report "unchanged". The call is then sent under a stale approval. A call-time check is only as current as the definition it is given.
@@ -213,9 +215,9 @@ Comparing fingerprints proves nothing if the definition being compared is stale.
 A production host must decide how it obtains an adequately current definition:
 
 - **Fetch before the call.** For high-risk tools, request `tools/list` again immediately before each call, compare that response with the approval, and only then send `tools/call`. This narrows the window. It does not close it: the server can still change between the fetch and the call.
-- **Bind the call to a revision.** The window closes only if the server itself checks that a call was made against the definition revision the host approved, and rejects it otherwise. The MCP tool definition has no standard revision field, and `tools/call` carries no standard way to make a call conditional on one. Such binding therefore needs a server you control or a documented server-specific mechanism. For a remote server without one, the host *cannot* close this gap; it can only narrow it.
-- **Cache within bounds.** Lower-risk tools may rely on list-change subscriptions plus bounded cache lifetimes. In the specification, `tools/list` responses can carry `ttlMs` and `cacheScope` fields that guide caching.
-- **Control deployment.** For a pinned local server, the definition changes only when the host's own deployment changes.
+- **Bind the call to a revision.** The definition-drift window closes only if the server checks, atomically with its decision to execute, that the call targets the definition revision the host approved, and rejects it otherwise. A separate check followed by execution would just open a new time-of-check, time-of-use gap. The MCP tool definition has no standard revision field, and `tools/call` carries no standard way to make a call conditional on one. Such binding therefore needs a server you control or a documented server-specific mechanism. For a remote server without one, the host *cannot* close this gap; it can only narrow it. Even where it exists, revision binding shows consistency with the approved metadata. It does not attest to the server's implementation or stop behavior from changing behind an unchanged revision.
+- **Cache within bounds.** Lower-risk tools may reuse list results within bounded lifetimes, together with list-change subscriptions. Under the 2026-07-28 specification, complete `tools/list` results must include the caching hints `ttlMs` and `cacheScope`. The [caching page](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching) calls `ttlMs` a freshness hint, not a guarantee, and allows a server to change the underlying data before it expires. An unexpired cache entry saves a fetch; it does not prove the definition is unchanged. `cacheScope` says whether a cached result may be shared or is private to one caller.
+- **Control deployment.** For a pinned local server whose tool definitions cannot change through configuration or runtime state, definition changes can be governed through the host's own deployment and package-update process.
 
 Wherever the gap cannot be closed, the other defenses carry the weight: the host's own argument contract, least-privilege credentials for the connection, server-side access control, and human approval for high-impact actions. Even a perfectly fresh comparison cannot stop a server from changing its behavior after the check.
 
@@ -235,6 +237,10 @@ The server must still enforce its own access control. The MCP specification requ
 
 ```csharp
 // presented: the definition the model was shown when it proposed this call.
+//   The host must capture it when it builds the model's tool list and bind it
+//   to that model turn (for example, stored by turn or tool-call id). Passing a
+//   fresh catalog read here turns the stale-proposal check into a second
+//   "current" check and defeats it.
 // current: the definition the host's refresh policy says is current now.
 // The gate compares both with the approval, which is bound to the full
 // connection identity, and sends the call on that same connection. It does
@@ -261,7 +267,8 @@ public CallDecision Invoke(
     }
 
     // 1. Did the model see, and is the host about to rely on, the approved contract?
-    var drift = ContractProblem(presented) ?? ContractProblem(current);
+    //    The outcome names which one failed, so records can tell the two events apart.
+    var drift = ContractProblem("presented", presented) ?? ContractProblem("current", current);
     if (drift is not null)
     {
         return Reject(drift);
@@ -288,19 +295,19 @@ public CallDecision Invoke(
 private static bool IsThisTool(ToolDefinition definition) =>
     definition.Server.Label == ServerLabel && definition.Name == ToolName;
 
-private string? ContractProblem(ToolDefinition definition)
+private string? ContractProblem(string which, ToolDefinition definition)
 {
     var assessment = catalog.Assess(definition);
     return assessment.Status switch
     {
         DefinitionStatus.Unchanged => null,
-        DefinitionStatus.NotApproved => "not-approved",
-        _ => "reapproval-required:" + string.Join(',', assessment.ChangedParts),
+        DefinitionStatus.NotApproved => which + ":not-approved",
+        _ => which + ":reapproval-required:" + string.Join(',', assessment.ChangedParts),
     };
 }
 ```
 
-The order is deliberate. Contract drift is checked first, so a changed tool is reported as "re-review needed" rather than as an argument error. That tells operators what to fix. The presented definition is checked before the current one, so a proposal made from unreviewed text is rejected even when the server has since gone back to the approved definition.
+The order is deliberate. Contract drift is checked first, so a changed tool is reported as "review needed" rather than as an argument error. That tells operators what to fix. The presented definition is checked before the current one, so a proposal made from unreviewed text is rejected even when the server has since gone back to the approved definition. Each drift outcome names which definition failed, `presented:` or `current:`, because the two are different events: the model proposing from unreviewed text, or the contract changing after the model saw it. Investigators need to tell them apart.
 
 ## 6. Treat Tool Responses as Untrusted Data
 
@@ -310,21 +317,21 @@ A tool's response goes back into the model's context. If it contains "Ignore ear
 - **Mark the boundary.** When the result reaches the model, present it as data from a named server and tool, separated from system and user instructions, in whatever form your model integration supports. That reduces the chance the model follows it. It does not eliminate it.
 - **Validate structure where you can.** If a tool declares an `outputSchema`, the specification says servers must return conforming `structuredContent` and clients should validate it. A prudent client treats a mismatch as an invalid tool result rather than passing it to the model as though it satisfied the declared contract. The specification also says clients should validate tool results before passing them to the model.
 - **Sanitize for the next consumer.** Redact secrets and personal data the next step should not see, limit size, and strip content that a UI would render unsafely. Sanitization lowers risk. It is pattern-based, so it misses some things and removes others by mistake.
-- **Keep high-impact actions behind people.** If a later step can move money, delete data, or contact customers, require a human decision for it. Then text injected into a response has a limited blast radius.
+- **Add human approval for high-impact actions.** If a later step can move money, delete data, or contact customers, require an explicit human decision in addition to normal authorization, argument validation, and server-side enforcement, not instead of them. Then text injected into a response has a limited blast radius.
 
 None of these turns untrusted output into trusted input. They make it less likely to cause harm and easier to investigate when it does.
 
 ## 7. Audit Evidence Without Leaking Secrets
 
-When someone asks "why did the assistant request payment details on Tuesday?", the host should be able to answer from records, not reconstruct the answer from logs. A record per decision is enough for most teams. The following fictional record shows the fields the Tuesday call might produce. [Your Audit Log Records the Story, Not the Decision](your-audit-log-is-not-evidence.md) explains why a decision record differs from an activity log.
+When someone asks "why did the assistant request payment details on Tuesday?", the host should be able to answer from records, not reconstruct the answer from logs. A structured record per decision is a useful starting point. Its fields, protection, and retention should reflect the tool's risk, incident-response needs, and any legal or regulatory requirements, and it may need to link to separate approval, execution, response, human-confirmation, and downstream-effect records. The following fictional record shows the fields the Tuesday call might produce. [Your Audit Log Records the Story, Not the Decision](your-audit-log-is-not-evidence.md) explains why a decision record differs from an activity log.
 
 ```json
 {
   "eventType": "tool-call-decision",
   "occurredAt": "2026-11-24T09:14:07Z",
-  "serverId": "billing",
+  "serverLabel": "billing",
   "serverEndpointId": "https://billing-mcp.internal.example/mcp",
-  "serverAuthenticatedIdentity": "CN=billing-mcp.internal.example",
+  "serverAuthenticatedIdentity": "tls-server-identity:billing-mcp.internal.example",
   "toolName": "invoice.lookup",
   "approvedFingerprint": { "description": "3f1c…", "inputSchema": "a92e…" },
   "presentedFingerprint": { "description": "77d0…", "inputSchema": "c415…" },
@@ -335,9 +342,9 @@ When someone asks "why did the assistant request payment details on Tuesday?", t
   "canonicalizationVersion": "sorted-properties-v1",
   "principal": "user-17",
   "decision": "rejected",
-  "reason": "reapproval-required:description,inputSchema",
+  "reason": "presented:reapproval-required:description,inputSchema",
   "argumentNames": ["invoiceId", "includePaymentDetails"],
-  "argumentsDigest": "hmac-sha256:audit-key-2026-11:5be0…",
+  "argumentsDigest": { "algorithm": "HMAC-SHA-256", "keyId": "audit-key-2026-11", "value": "5be0…" },
   "executionOutcome": "not-sent",
   "correlationId": "c-81d2"
 }
@@ -347,7 +354,8 @@ Rules for keeping such records useful without turning them into a leak:
 
 - Record argument names, not raw values. When correlation is genuinely needed, add a keyed digest (an HMAC, not a plain hash) of a documented canonical form of the selected argument values. The example uses one digest over the whole canonical argument object, and names the key version so the digest can be checked after rotation. Hashing does not make low-entropy values such as invoice numbers anonymous: anyone holding the key can test guesses. So protect and rotate the key, restrict the digest's retention and access, and leave it out when the operational need does not justify the correlation risk. Store raw values only when a retention policy requires them, separately and with tighter access.
 - Never record credentials, tokens, authorization headers, or connection strings, even when a tool argument or schema field asks for one. A schema field named `token` or `password` is itself worth flagging at review.
-- Record the server endpoint as a credential-free identifier, not the configured URL. A real endpoint can carry user information or query-string credentials, so `serverEndpointId` keeps only the scheme, host, port, and path after stripping those; where even that is sensitive, record a keyed digest of it instead. Do not retain the raw configured URL in decision records.
+- Record the server endpoint as a normalized, credential-free identifier, not the configured URL. At minimum, remove URI user information, query parameters, and fragments. Treat path segments as potentially sensitive too: tenant names, account numbers, or tokens can appear there. Keep them only when policy allows; otherwise replace variable segments or record a keyed digest of the normalized endpoint. Build the identifier from a successfully parsed endpoint. If parsing or sanitizing fails, omit the field or record a digest; never fall back to logging the raw configured value.
+- The authenticated identity shown is illustrative. Record the server identity that transport authentication actually established, not an unverified certificate field or a name the server supplied.
 - Record fingerprints, not full descriptions, in the per-call record. Keep the reviewed and changed definitions once, in the approval store, where reviewers need them.
 - Record outcomes separately from decisions. "Sent" is not "succeeded"; a timeout, error, or partial effect is its own result.
 - Record the policy version and canonicalization version that produced each decision, so a later reader knows which rules applied.
@@ -365,9 +373,9 @@ This approach has real costs. Decide deliberately whether they are worth paying 
 
 ### When simpler is enough
 
-If the host launches a local MCP server from a pinned, signed package, the server's tools are compiled in, and the server does not advertise `listChanged`, then a definition change also means a package change. Reviewing package updates may cover most of the definition risk. Call-time argument and authority checks still apply, and so does output handling.
+Suppose the host launches a local MCP server from a pinned, signed package, its tool definitions are fixed within that package, and neither configuration nor runtime state can change them. Then changing a definition requires a package change, and reviewing package updates may cover most of the definition risk. Not advertising `listChanged` does not establish that on its own; check how the server builds its tool list. Call-time argument and authority checks still apply, and so does output handling.
 
-## 9. One Current Reference: Microsoft's Agent Governance Toolkit
+## 9. A Contemporary Reference: Microsoft's Agent Governance Toolkit
 
 Microsoft's Agent Governance Toolkit includes a .NET package, `Microsoft.AgentGovernance.Extensions.ModelContextProtocol`, that adds governance to MCP *servers* built with the official C# MCP SDK. Its [announcement (May 21, 2026)](https://devblogs.microsoft.com/dotnet/announcing-agent-governance-toolkit-mcp-extensions-for-dotnet/) describes a `WithGovernance(...)` extension on the server builder that scans tool definitions at startup and by default fails startup when a tool looks unsafe. It also evaluates YAML policies on each tool call and sanitizes responses before they reach the model, and it has audit and metrics options. The scanner's listed categories are tool poisoning, typosquatting (look-alike tool names), hidden instructions, rug pulls (definitions that change after approval), schema abuse, cross-server attacks, and description injection. The announcement does not describe how that change detection works. The toolkit's separate [MCP trust guide](https://microsoft.github.io/agent-governance-toolkit/integrations/mcp-trust-guide/) covers the toolkit's Python packages rather than the .NET one. There, a scanner's `register_tool()` records SHA-256 hashes of a tool's description and schema, and `check_rug_pull()` compares a later definition against them. That is the same idea as the fingerprint in this article.
 
@@ -383,14 +391,14 @@ It is a useful, contemporary example of these controls, not a requirement and no
 
 - [ ] Each exposed tool has an approval record bound to the authenticated connection identity (endpoint and authenticated server identity, not just a name), plus tool name, fingerprint of every field the policy relies on (at least description and input schema), reviewer, policy version, canonicalization version, time.
 - [ ] Refreshed definitions are compared with the approval before the model sees them.
-- [ ] At the call, the host checks both the definition presented to the model and the current definition, obtained as freshly as its policy requires, against the approval. It does not rely only on startup approval or `list_changed` notifications, and it never just rehashes an unchecked cached copy. The team knows whether each server can bind a call to an approved revision, and where it cannot, it relies on the other defenses for the remaining window.
-- [ ] Description and input-schema changes reject calls until re-reviewed; reviewers see old and new side by side.
+- [ ] At the call, the host checks both the definition presented to the model (captured when it was shown and bound to that model turn, never re-read from the catalog) and the current definition, obtained as freshly as its policy requires, against the approval. It does not rely only on startup approval or `list_changed` notifications, and it never just rehashes an unchecked cached copy. The team knows whether each server can bind a call to an approved revision, and where it cannot, it relies on the other defenses for the remaining window.
+- [ ] Description and input-schema changes reject calls until the change is reviewed and a new approval is recorded; reviewers see old and new side by side, and rejection outcomes say whether the presented or the current definition failed.
 - [ ] The same tool name from a different server connection is a different, unapproved tool.
 - [ ] The host enforces its own argument contract and sends only arguments it rebuilt from validated values.
 - [ ] Authority comes from the authenticated principal, never from the description, arguments, or responses.
 - [ ] Tool output reaches the model marked as data; it cannot approve tools, add permissions, or skip checks, and every later proposed call passes the same gate.
 - [ ] Decision records hold fingerprints, policy versions, and, only where needed, keyed argument digests. They never hold secrets or raw tokens.
-- [ ] The team has decided, per server, whether fingerprinting is worth its re-review cost.
+- [ ] The team has decided, per server, whether fingerprinting is worth its review cost.
 
 ## Continue Deeper
 
@@ -412,13 +420,13 @@ It is a useful, contemporary example of these controls, not a requirement and no
 
 ## The Short Answer
 
-An approved MCP tool is a reviewed description and schema from a particular server connection, at a particular time. The server can change both afterwards. Record a fingerprint of what was reviewed. Compare refreshed definitions with it before the model sees them, and again at each call, for both the definition the model saw and a sufficiently current one. Reject calls when the description or input schema has changed until a person re-reviews it. A matching fingerprint does not make a call acceptable: enforce your own argument contract and authority from the authenticated principal every time. Treat every response as untrusted data that cannot grant anything. A fingerprint proves that a definition changed, not who sent it or what the server will do, so pair it with transport security, pinning where you can, and human approval for high-impact actions.
+An approved MCP tool is a reviewed description and schema from a particular server connection, at a particular time. The server can change both afterwards. Record a fingerprint of what was reviewed. Compare refreshed definitions with it before the model sees them, and again at each call, for both the definition the model saw and a sufficiently current one. When the description or input schema has changed, reject calls until the change is reviewed and a new approval is recorded. A matching fingerprint does not make a call acceptable: enforce your own argument contract and authority from the authenticated principal every time. Treat every response as untrusted data that cannot grant anything. A fingerprint mismatch shows that the hashed representation of the selected fields changed. It does not show who sent the definition, whether its meaning changed, or what the server will do. So pair it with transport security, pinning where you can, and explicit human approval for high-impact actions in addition to the other checks.
 
 ---
 
 ## Appendix: Complete Code
 
-The example has two projects: a class library containing the fingerprint, approval catalog, and call-time gate, and a test project. Every file below was compiled and run as shown. The class library uses only the .NET base class library, and the test project adds only xUnit v3. The library models a host's seam to its MCP client as `IMcpToolTransport` rather than depending on an MCP SDK. It is a single-process illustration: it does not fetch `tools/list`, persist approvals, handle concurrent access, validate JSON Schema, or isolate model context.
+The example has two projects: a class library containing the fingerprint, approval catalog, and call-time gate, and a test project. Every file below was compiled and run as shown. The code uses only the .NET base class library; it models a host's seam to its MCP client as `IMcpToolTransport` rather than depending on an MCP SDK. It is a single-process illustration: it does not fetch `tools/list`, persist approvals, handle concurrent access, validate JSON Schema, or isolate model context.
 
 Code in this appendix is original to this article and is offered under the MIT License, as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md).
 
@@ -428,19 +436,24 @@ Code in this appendix is original to this article and is offered under the MIT L
 - xUnit v3 4.0.3, run through Microsoft.Testing.Platform, which `global.json` selects for `dotnet test` on the .NET 10 SDK. The recorded restore resolved Microsoft.Testing.Platform 2.5.2 through `xunit.v3.mtp-v2`.
 - `global.json` requests SDK 10.0.100 with `rollForward: latestFeature`, which accepts the highest installed .NET 10 SDK feature band and patch, including the 10.0.404 used for the recorded run.
 - Warnings treated as errors, with `AnalysisLevel` set to `latest-recommended`.
-- The command `dotnet test --project Tests/ToolDrift.Tests.csproj`, run from the folder that contains `global.json`, built both projects and reported 20 passing tests: twelve `[Fact]` tests and two `[Theory]` tests with six and two cases.
+- The command `dotnet test --project Tests/ToolDrift.Tests.csproj`, run from the folder that contains `global.json`, built both projects and reported 21 passing tests: thirteen `[Fact]` tests and two `[Theory]` tests with six and two cases.
 
 ### What the tests show
 
-These are the results of the recorded run described above. With the drift rejection in `InvoiceLookupGate.Invoke` disabled, the same command reported 6 failing tests and 14 passing tests:
+These are the results of the recorded runs described above, each with one change to the code, restored afterwards.
 
-- `ChangedDescriptionRequiresReapprovalAndIsNotSent` and `ProposalMadeFromAChangedDefinitionIsRejectedEvenIfTheCurrentOneMatches` failed because the call was sent. Nothing else in the gate looks at the description.
-- `ReorderedRequiredListIsReportedAsAChangeByThisCanonicalizer` failed because the call was sent. That test records a known false positive, so without the drift check the harmless change goes through.
-- `AddedSchemaPropertyRequiresReapprovalAndIsNotSent` failed on its `Outcome` assertion: the expected value was `reapproval-required:inputSchema`, and the actual value was `invalid-arguments`. The call was still not sent, because the host's own argument contract rejected `includePaymentDetails`. The two checks overlap on purpose, and the drift check is the one that tells operators the contract changed.
+**Approval-and-contract rejection step bypassed.** The `if (drift is not null)` rejection in `InvoiceLookupGate.Invoke` was disabled for both the presented and the current definition, so neither `not-approved` nor `reapproval-required` results stopped a call. The separate connection comparison stayed in place. The same command reported 7 failing tests and 14 passing tests:
 
-- Both cases of `RetargetedConnectionWithTheSameLabelIsNotApproved` failed because the call was sent. Their "not-approved" result comes from the same catalog lookup.
+- `ChangedDescriptionRequiresReapprovalAndIsNotSent`, `ProposalMadeFromAChangedDefinitionIsRejectedEvenIfTheCurrentOneMatches`, and `CurrentDefinitionChangedAfterPresentationIsRejected` failed because the call was sent. Nothing else in the gate looks at the description.
+- `ReorderedRequiredListIsReportedAsAChangeByThisCanonicalizer` failed because the call was sent. That test records a known false positive, so without the check the harmless change goes through.
+- `AddedSchemaPropertyRequiresReapprovalAndIsNotSent` failed on its `Outcome` assertion: the expected value was `presented:reapproval-required:inputSchema`, and the actual value was `invalid-arguments`. The call was still not sent, because the host's own argument contract rejected `includePaymentDetails`. The two checks overlap on purpose, and the approval check is the one that tells operators the contract changed.
+- Both cases of `RetargetedConnectionWithTheSameLabelIsNotApproved` failed because the call was sent. Their `not-approved` result comes from the same catalog lookup.
 
-With only the presented-definition check removed, so that the gate compares just the current definition, exactly one test failed: `ProposalMadeFromAChangedDefinitionIsRejectedEvenIfTheCurrentOneMatches`. With the catalog changed to match approvals by connection label and tool name only, exactly the two `RetargetedConnectionWithTheSameLabelIsNotApproved` cases failed.
+**Only the current-definition check removed.** Exactly one test failed: `CurrentDefinitionChangedAfterPresentationIsRejected`, whose call was sent.
+
+**Only the presented-definition check removed.** Six tests failed, but only one call was sent: `ProposalMadeFromAChangedDefinitionIsRejectedEvenIfTheCurrentOneMatches`. In the other five, the model saw the same changed or unapproved definition the host relied on, so the call was still rejected; those tests failed because the outcome then began `current:` instead of `presented:`.
+
+**Approvals matched by connection label and tool name only.** Exactly the two `RetargetedConnectionWithTheSameLabelIsNotApproved` cases failed.
 
 ### Project files
 
@@ -524,8 +537,12 @@ namespace ToolDrift;
 // The connection a definition arrived on, as the host knows it. The host fills
 // this in from its own configuration and from the authenticated channel (for
 // example, the endpoint it dialed and the identity its TLS or token validation
-// accepted), never from data the server sends about itself. Label is only a
-// name for humans and policy; the whole record is the identity approvals bind to.
+// accepted), never from data the server sends about itself. Label is a
+// host-controlled policy identifier and display name; this sample treats a
+// changed label as a different configured connection. AuthenticatedIdentity is
+// the host's own representation of what transport validation established; it
+// does not replace certificate or token validation. The whole record is the
+// identity approvals bind to, and which fields belong in it is deployment-specific.
 public sealed record ServerConnection(string Label, Uri Endpoint, string AuthenticatedIdentity);
 
 // A tool definition as this host received it in a tools/list response.
@@ -704,6 +721,10 @@ public sealed partial class InvoiceLookupGate(ApprovedToolCatalog catalog, IMcpT
     public const string ToolName = "invoice.lookup";
 
     // presented: the definition the model was shown when it proposed this call.
+    //   The host must capture it when it builds the model's tool list and bind it
+    //   to that model turn (for example, stored by turn or tool-call id). Passing a
+    //   fresh catalog read here turns the stale-proposal check into a second
+    //   "current" check and defeats it.
     // current: the definition the host's refresh policy says is current now.
     // The gate compares both with the approval, which is bound to the full
     // connection identity, and sends the call on that same connection. It does
@@ -730,7 +751,8 @@ public sealed partial class InvoiceLookupGate(ApprovedToolCatalog catalog, IMcpT
         }
 
         // 1. Did the model see, and is the host about to rely on, the approved contract?
-        var drift = ContractProblem(presented) ?? ContractProblem(current);
+        //    The outcome names which one failed, so records can tell the two events apart.
+        var drift = ContractProblem("presented", presented) ?? ContractProblem("current", current);
         if (drift is not null)
         {
             return Reject(drift);
@@ -757,14 +779,14 @@ public sealed partial class InvoiceLookupGate(ApprovedToolCatalog catalog, IMcpT
     private static bool IsThisTool(ToolDefinition definition) =>
         definition.Server.Label == ServerLabel && definition.Name == ToolName;
 
-    private string? ContractProblem(ToolDefinition definition)
+    private string? ContractProblem(string which, ToolDefinition definition)
     {
         var assessment = catalog.Assess(definition);
         return assessment.Status switch
         {
             DefinitionStatus.Unchanged => null,
-            DefinitionStatus.NotApproved => "not-approved",
-            _ => "reapproval-required:" + string.Join(',', assessment.ChangedParts),
+            DefinitionStatus.NotApproved => which + ":not-approved",
+            _ => which + ":reapproval-required:" + string.Join(',', assessment.ChangedParts),
         };
     }
 
@@ -822,7 +844,7 @@ public sealed class InvoiceLookupGateTests
     private static readonly ServerConnection Billing = new(
         InvoiceLookupGate.ServerLabel,
         new Uri("https://billing-mcp.internal.example/mcp"),
-        "CN=billing-mcp.internal.example");
+        "tls-server-identity:billing-mcp.internal.example");
 
     [Fact]
     public void UnchangedDefinitionSendsOnlyTheRebuiltArguments()
@@ -868,10 +890,12 @@ public sealed class InvoiceLookupGateTests
         var (gate, transport) = CreateGate(ReviewedWithTwoRequired("""["invoiceId", "currency"]"""));
         var reordered = ReviewedWithTwoRequired("""["currency", "invoiceId"]""");
 
+        // This test isolates fingerprint behavior. The sample gate does not perform
+        // general JSON Schema validation, so the arguments deliberately omit "currency".
         var decision = gate.Invoke(reordered, reordered, Args("""{ "invoiceId": "INV-004211" }"""), Clerk);
 
         Assert.False(decision.Sent);
-        Assert.Equal("reapproval-required:inputSchema", decision.Outcome);
+        Assert.Equal("presented:reapproval-required:inputSchema", decision.Outcome);
         Assert.Empty(transport.Calls);
     }
 
@@ -905,7 +929,7 @@ public sealed class InvoiceLookupGateTests
         var decision = gate.Invoke(changed, changed, Args("""{ "invoiceId": "INV-004211" }"""), Clerk);
 
         Assert.False(decision.Sent);
-        Assert.Equal("reapproval-required:description", decision.Outcome);
+        Assert.Equal("presented:reapproval-required:description", decision.Outcome);
         Assert.Empty(transport.Calls);
     }
 
@@ -919,7 +943,20 @@ public sealed class InvoiceLookupGateTests
         var decision = gate.Invoke(ChangedDescription(), Reviewed(), Args("""{ "invoiceId": "INV-004211" }"""), Clerk);
 
         Assert.False(decision.Sent);
-        Assert.Equal("reapproval-required:description", decision.Outcome);
+        Assert.Equal("presented:reapproval-required:description", decision.Outcome);
+        Assert.Empty(transport.Calls);
+    }
+
+    [Fact]
+    public void CurrentDefinitionChangedAfterPresentationIsRejected()
+    {
+        // The model saw the approved definition; the server changed it before the call.
+        var (gate, transport) = CreateGate();
+
+        var decision = gate.Invoke(Reviewed(), ChangedDescription(), Args("""{ "invoiceId": "INV-004211" }"""), Clerk);
+
+        Assert.False(decision.Sent);
+        Assert.Equal("current:reapproval-required:description", decision.Outcome);
         Assert.Empty(transport.Calls);
     }
 
@@ -949,7 +986,7 @@ public sealed class InvoiceLookupGateTests
             Clerk);
 
         Assert.False(decision.Sent);
-        Assert.Equal("reapproval-required:inputSchema", decision.Outcome);
+        Assert.Equal("presented:reapproval-required:inputSchema", decision.Outcome);
         Assert.Empty(transport.Calls);
     }
 
@@ -967,8 +1004,8 @@ public sealed class InvoiceLookupGateTests
     }
 
     [Theory]
-    [InlineData("https://billing-mcp-v2.internal.example/mcp", "CN=billing-mcp.internal.example")]
-    [InlineData("https://billing-mcp.internal.example/mcp", "CN=other-service.internal.example")]
+    [InlineData("https://billing-mcp-v2.internal.example/mcp", "tls-server-identity:billing-mcp.internal.example")]
+    [InlineData("https://billing-mcp.internal.example/mcp", "tls-server-identity:other-service.internal.example")]
     public void RetargetedConnectionWithTheSameLabelIsNotApproved(string endpoint, string identity)
     {
         // Same label and identical definition, but the host now reaches a different
@@ -982,7 +1019,7 @@ public sealed class InvoiceLookupGateTests
         var decision = gate.Invoke(retargeted, retargeted, Args("""{ "invoiceId": "INV-004211" }"""), Clerk);
 
         Assert.False(decision.Sent);
-        Assert.Equal("not-approved", decision.Outcome);
+        Assert.Equal("presented:not-approved", decision.Outcome);
         Assert.Empty(transport.Calls);
     }
 
