@@ -418,7 +418,7 @@ An approved MCP tool is a reviewed description and schema from a particular serv
 
 ## Appendix: Complete Code
 
-The example has two projects: a class library containing the fingerprint, approval catalog, and call-time gate, and a test project. Every file below was compiled and run as shown. The code uses only the .NET base class library; it models a host's seam to its MCP client as `IMcpToolTransport` rather than depending on an MCP SDK. It is a single-process illustration: it does not fetch `tools/list`, persist approvals, handle concurrent access, validate JSON Schema, or isolate model context.
+The example has two projects: a class library containing the fingerprint, approval catalog, and call-time gate, and a test project. Every file below was compiled and run as shown. The class library uses only the .NET base class library, and the test project adds only xUnit v3. The library models a host's seam to its MCP client as `IMcpToolTransport` rather than depending on an MCP SDK. It is a single-process illustration: it does not fetch `tools/list`, persist approvals, handle concurrent access, validate JSON Schema, or isolate model context.
 
 Code in this appendix is original to this article and is offered under the MIT License, as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md).
 
