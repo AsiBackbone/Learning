@@ -29,6 +29,7 @@ on:
       - 'tools/validate-landing-page.cs'
       - 'eng/implementation-baseline.json'
       - 'scripts/Ensure-PublishedHtmlMetadata.ps1'
+      - 'scripts/Test-ContentSecurityPolicy.ps1'
       - '.config/dotnet-tools.json'
       - '.github/workflows/docs-validation.yml'
       
@@ -105,6 +106,14 @@ jobs:
       - name: Validate built landing page
         run: dotnet run --file tools/validate-landing-page.cs -- --site
 
+      - name: Test Content Security Policy validator
+        shell: pwsh
+        run: ./scripts/Test-ContentSecurityPolicy.ps1 -SelfTest
+
+      - name: Validate Content Security Policy in layout and built pages
+        shell: pwsh
+        run: ./scripts/Test-ContentSecurityPolicy.ps1 -SiteDirectory ./docs/_site
+
       - name: Validate rendered archive and review references
         shell: pwsh
         run: ./scripts/Validate-LearningReleaseMarkers.ps1 -SiteDirectory ./docs/_site
@@ -116,6 +125,11 @@ jobs:
       - name: Ensure published HTML metadata
         shell: pwsh
         run: ./scripts/Ensure-PublishedHtmlMetadata.ps1 -SiteDirectory ./docs/_site
+
+      # The metadata step rewrites built pages; confirm it added nothing ahead of the policy element.
+      - name: Revalidate Content Security Policy after metadata rewrite
+        shell: pwsh
+        run: ./scripts/Test-ContentSecurityPolicy.ps1 -SiteDirectory ./docs/_site
 
       - name: Validate XML sitemap generator contract
         run: dotnet run --file tools/generate-sitemap.cs -- --self-test

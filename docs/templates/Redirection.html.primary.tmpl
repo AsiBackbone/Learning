@@ -1,0 +1,10 @@
+{{!Licensed to the .NET Foundation under one or more agreements. The .NET Foundation licenses this file to you under the MIT license.}}
+{{!This file is based on the DocFX default template v2.81.0 Redirection.html.primary.tmpl. It is overridden only to add the organization landing-page standard Content Security Policy after <meta charset> (AsiBackbone/Learning#556), so redirect pages carry the same policy as every other page. Re-check it against the upstream template when DocFX changes.}}
+<!DOCTYPE html>
+<html {{#_lang}}lang="{{_lang}}"{{/_lang}}>
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-EqCpmPzzL1OBCKRrI480jhMLWMTYbVQgeZZftbEm4yE='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="refresh" content="0;URL='{{redirect_url}}'">
+  </head>
+</html>

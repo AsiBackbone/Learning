@@ -6,6 +6,10 @@ Learning releases are archival and citation snapshots of educational material. T
 
 ## [Unreleased]
 
+### Added
+
+- Every published page now declares the organization's shared `<meta>` Content Security Policy (landing-page standard 3.3.0, AsiBackbone/.github#78) immediately after `<meta charset>`: the modern layout override carries it, and a new `docs/templates/Redirection.html.primary.tmpl` override adds it to the `redirect_url` pages DocFX renders from the default template. `scripts/Test-ContentSecurityPolicy.ps1` (self-tested) requires the exact policy in both templates and on every built page, inside `<head>` and before any script, style or link, and fails on unhashed policy-governed inline scripts, non-same-origin external scripts, inline event handlers, `javascript:` URLs, a changed DocFX theme bootstrap or `_googleAnalyticsTagId`. Docs validation runs it after the DocFX build and again after published-metadata rewriting, and publishing runs it before deployment. DocFX templates are now checked out with LF line endings so the rendered theme script keeps its pinned hash on every platform (#556).
+
 ## [1.8.0] - 2026-11-28
 
 ### Added
