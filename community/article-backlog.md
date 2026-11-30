@@ -1190,6 +1190,38 @@ Lead to You Don't Need to Roll Back What You Never Merged for platform-generatio
 
 ---
 
+## Current-Practice Publications
+
+Candidates in this section were opened directly as implementation issues because a current protocol or platform change made an existing Learning theme newly concrete. A product named in such an article is one optional reference, not a requirement.
+
+### 37. You Approved an MCP Tool Yesterday. What Changed Before It Ran?
+
+- **Priority:** P2 (publish after entry 35)
+- **Level:** Intermediate
+- **Implementation issue:** [#532](https://github.com/AsiBackbone/Learning/issues/532)
+- **Publication:** [Published November 30, 2026](../docs/articles/2026/mcp-tool-definition-changed-after-approval.md)
+- **Permanent slug:** `mcp-tool-definition-changed-after-approval`
+
+#### Reader / search problem
+
+A .NET host discovers an MCP server and approves a tool by its name, description, input schema, and server. Later the server changes the definition, or a response contains instruction-like text, and the model-visible catalog and the host's execution boundary no longer rest on the same assumptions. What should be checked at approval, at each call, and on each response?
+
+#### Existing Learning support
+
+- [Agent and Tool Authorization Models and Host-Owned Execution](../docs/architecture/agent-and-tool-authorization-models-and-host-owned-execution.md) ([#178](https://github.com/AsiBackbone/Learning/issues/178))
+- [How Application Architecture Complements Microsoft.AgentGovernance](../docs/articles/2026/application-architecture-complements-microsoft-agent-governance.md) ([#391](https://github.com/AsiBackbone/Learning/issues/391))
+- [What Should an AI Tool Gateway Validate Before Execution?](../docs/articles/2026/validate-ai-tool-call-before-execution.md)
+
+#### Article / curriculum distinction
+
+Those pages cover authorization models, host-owned execution, where a governance verdict fits, and full call validation. This article covers drift between the reviewed tool contract and the contract in use at call time: a trust inventory, what definition fingerprints and canonicalization can and cannot prove, catalog approval versus call authorization versus response handling, which changes fail closed, untrusted tool output, and decision records without secrets, with a small tested host-side example. It must not equate a description with authority, present a fingerprint as proof of server trust or behavior, present Microsoft's toolkit as universal or as a certification, claim that scanning or sanitization eliminates prompt injection, or depend on AsiBackbone.
+
+#### Natural deeper path
+
+Lead to Why an AI Tool Call Is a Proposal, Not Authority for the authority model, Agent and Tool Authorization Models and Host-Owned Execution for execution ownership, Your Security Check Passed. Then the World Changed. for the general time-of-check problem, and A Green CI Badge Does Not Prove Your .NET Package Is Trustworthy for what provenance can establish about pinned server packages.
+
+---
+
 ## Promotion and Publication Workflow
 
 Keep planning, implementation, and publication as separate states:

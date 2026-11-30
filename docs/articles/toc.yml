@@ -1,5 +1,7 @@
 - name: Articles
   href: index.md
+- name: You Approved an MCP Tool Yesterday. What Changed Before It Ran?
+  href: 2026/mcp-tool-definition-changed-after-approval.md
 - name: How to Update a Scaffolded .NET Application Without Overwriting Your Code
   href: 2026/updating-a-dotnet-template-without-overwriting-customizations.md
 - name: Updating .NET Did Not Fix the Code Your Template Generated

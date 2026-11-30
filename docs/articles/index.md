@@ -10,6 +10,7 @@ AsiBackbone Learning articles are standalone technical arguments written for dir
 
 | If you are interested in... | Start with |
 | --- | --- |
+| Approving MCP tools once and calling them later, tool descriptions and input schemas that change after review, `notifications/tools/list_changed`, definition fingerprints and canonicalization, call-time reapproval, host-owned argument contracts, untrusted tool output, and decision records without secrets | [You Approved an MCP Tool Yesterday. What Changed Before It Ran?](2026/mcp-tool-definition-changed-after-approval.md) |
 | Picking up a newer `dotnet new` template release in a customized application, what `--force` overwrites and leaves behind, changed template defaults, clean old and new scaffolds, `.gitattributes` and CRLF patch failures, merge versus cherry-pick versus patch, lock-file regeneration, and EF Core migrations during a refresh | [How to Update a Scaffolded .NET Application Without Overwriting Your Code](2026/updating-a-dotnet-template-without-overwriting-customizations.md) |
 | Declaring a security advisory remediated after a runtime or SDK update, previously generated or scaffolded source, app-local NuGet packages, self-contained deployments, reading an advisory by affected component, and remediation evidence | [Updating .NET Did Not Fix the Code Your Template Generated](2026/updating-dotnet-does-not-fix-generated-code.md) |
 | Moving `UseExceptionHandler`, `UseAuthentication`, or `UseAuthorization` and an endpoint changing behavior, request and response order, short-circuiting middleware, exceptions that escape the handler, the middleware `WebApplication` adds automatically, and testing pipeline order | [Why Moving ASP.NET Core Middleware Breaks Your Endpoint](2026/moving-aspnet-core-middleware-breaks-endpoint.md) |
@@ -64,6 +65,14 @@ Once released, that URL is treated as permanent. Reorganizing tutorials, archite
 The Learning site is the canonical publication host. Cross-posted copies should point back to the Learning article when the external platform supports canonical attribution.
 
 ## 2026 Archive
+
+### [You Approved an MCP Tool Yesterday. What Changed Before It Ran?](2026/mcp-tool-definition-changed-after-approval.md)
+
+**Christopher D. Cavell** · **November 30, 2026**
+
+A support assistant's reviewer approves an MCP tool that looks up invoices, and the next day the billing server's new release changes the tool's description and input schema to ask for payment details, while the host still trusts Monday's approval. This intermediate article treats MCP tool metadata as untrusted, mutable input. It inventories what a host relies on from server connection to response, explains what a definition fingerprint can and cannot prove and how it compares with canonicalization, pinning, authenticated transport, and supply-chain attestations, and separates approving a catalog from authorizing each call and from handling each response. A policy table says which changes should fail closed and which a policy may allow. A small, tested example rejects a call when the description or schema has drifted, still enforces the host's own argument contract and the principal's permission when the fingerprint matches, and returns tool output as untrusted data. The article sketches a decision record with secret-minimization rules, covers the costs of the approach for mutable remote services and dynamic schemas, and describes Microsoft's Agent Governance Toolkit MCP extension as one current, optional reference.
+
+Permanent URL: `https://asibackbone.github.io/Learning/articles/2026/mcp-tool-definition-changed-after-approval.html`
 
 ### [How to Update a Scaffolded .NET Application Without Overwriting Your Code](2026/updating-a-dotnet-template-without-overwriting-customizations.md)
 
