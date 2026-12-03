@@ -22,7 +22,7 @@ x_question: "What is the most revealing API error you have seen?"
 
 **Sample scope:** The contract and the separation it teaches apply to any HTTP API. The ASP.NET Core code uses primitives available since ASP.NET Core 8 (`AddProblemDetails`, `IExceptionHandler`, `TypedResults.Problem`, and `UseStatusCodePages`). Three behaviors in the article are version-specific and are labeled where they appear: which component logs an exception that an `IExceptionHandler` has handled, which status a `BadHttpRequestException` receives when it reaches a handler, and the framework internals described from the ASP.NET Core 10 source as of the verification date. The complete sample targets .NET 10 and uses the .NET 10 SDK's built-in Microsoft.Testing.Platform support. The shipment API, its ledger, and every identifier, host name, and credential in it are fictional.
 
-**Verification:** The application code, project files, and fifteen in-process integration tests (one of them a two-case theory) in the [appendix](#appendix-complete-code) were compiled and run on .NET 10, and all sixteen test cases passed on three consecutive runs; the appendix records the [environment and command](#environment-used-for-verification). Each result the article names as observed on .NET 10 is pinned by one of those tests. Statements about ASP.NET Core 8, 9, and 11, about cancellation, about request timeouts, and about Kestrel come from Microsoft's documentation and the framework's source and were not tested. Descriptions of framework behavior and of RFC 9457 are paraphrased and linked, not quoted. External sources were last verified on December 3, 2026; links to the ASP.NET Core source reference the maintained `release/10.0` branch and may reflect servicing changes made after that date.
+**Verification:** The application code, project files, and fifteen in-process integration tests (one of them a two-case theory) in the [appendix](#appendix-complete-code) were compiled and run on .NET 10, and all sixteen test cases passed on three consecutive runs; the appendix records the [environment and command](#environment-used-for-verification). Each behavior the article attributes to a named test is pinned by that test. Everything the article attributes to Microsoft's documentation or to the ASP.NET Core source was not tested, including the statements about ASP.NET Core 8, 9, and 11, cancellation, request timeouts, Kestrel, the status-code pages plain-text fallback, and the full Problem Details shape of the developer exception page. Descriptions of framework behavior and of RFC 9457 are paraphrased and linked, not quoted. External sources were last verified on December 3, 2026; links to the ASP.NET Core source reference the maintained `release/10.0` branch and may reflect servicing changes made after that date.
 
 **License:** Original prose is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), and original code examples are additionally offered under the [MIT License](https://opensource.org/license/mit), as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md). Third-party material, where identified, remains under its original license.
 
@@ -334,12 +334,18 @@ Teams that do not run distributed tracing can apply the same rule to a correlati
 
 ### What a trace ID identifies, and what it does not
 
-A trace ID identifies a trace, not one failure. A trace can span several requests and services, and by default ASP.NET Core continues the trace named in an incoming W3C `traceparent` header. A caller that sends that header chooses the trace ID, and two of its requests can share one. A trace ID is therefore a correlation reference: support should combine it with the event ID, the time, and the route to find the specific failure, rather than assuming the trace ID alone selects exactly one record.
+What the public value identifies depends on which branch of `PublicTraceId.For` produced it.
 
-That has two consequences for publishing it:
+When an `Activity` exists, the value is a W3C trace ID, and a trace ID identifies a trace, not one failure. A trace can span several requests and services, and by default ASP.NET Core continues the trace named in an incoming W3C `traceparent` header. A caller that sends that header chooses the trace ID, and two of its requests can share one.
+
+When there is no `Activity`, the value is `HttpContext.TraceIdentifier`. That identifies a single request on the server that assigned it, and the caller's `traceparent` header does not choose it, but the server generates it without coordinating with other instances, so it is not guaranteed to be unique across them.
+
+In both cases the value is a correlation reference: support should combine it with the event ID, the time, and the route to find the specific failure, rather than assuming the trace ID alone selects exactly one record.
+
+That has two consequences for publishing either kind of value:
 
 - **It reveals nothing on its own.** Someone without access to the logs learns nothing about the failure from it, which is why it can go in a public response. It is not an authorization token, and possession of one is never permission to see the matching records.
-- **It is not proof of anything.** Because a caller can supply it, a trace ID quoted to support may have been chosen to collide with someone else's trace. If you need an identifier the caller cannot influence, generate one for each handled failure, log it with the event, and return it as an additional extension member.
+- **It is not proof of anything.** When the value is a trace ID, a caller can supply it, so a value quoted to support may have been chosen to collide with someone else's trace; a request identifier is not guaranteed to be unique across instances. If you need an identifier the caller cannot influence, generate one for each handled failure, log it with the event, and return it as an additional extension member.
 
 ### Once, not twice
 
