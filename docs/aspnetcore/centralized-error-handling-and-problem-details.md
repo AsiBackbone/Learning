@@ -1188,6 +1188,7 @@ If these answers are unclear, the application may have error responses, but it d
 ## Related Content
 
 - [ASP.NET Core learning area](index.md)
+- [Return Useful API Errors Without Leaking Exception Details](../articles/2026/useful-api-errors-without-exception-details.md), a standalone article that replaces an opaque `500` and a leaking exception response with one small Problem Details contract, a trace ID that finds a single log event, and tests that prove a planted secret never reaches the response
 - [Middleware Ordering Changes Behavior](middleware-ordering-changes-behavior.md)
 - [Secure-by-Default ASP.NET Core Configuration](secure-by-default-configuration.md)
 - [Structured Logging Without Sensitive-Data Sprawl](structured-logging-without-sensitive-data-sprawl.md)
