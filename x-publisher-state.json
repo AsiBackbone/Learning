@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "account": "jackdaw-patio",
-  "cursorSha": "1768d4e8ef246fb7014d430950512964b4e2a53b",
+  "cursorSha": "7eb10d99341031cf2c89611e667c9ef76376c57e",
   "receipts": {
     "https://asibackbone.github.io/Learning/articles/2026/validate-ai-tool-call-before-execution.html": {
       "sourceBlobSha": "95c90751f6ee686961e8c82e83f857598838e6a6",
@@ -142,6 +142,11 @@
       "sourceBlobSha": "dd66626871e10a6ea113e64855f3c649304b2e1b",
       "postId": "2127485512634278123",
       "postedAtUtc": "2026-11-30T19:30:47.8067583+00:00"
+    },
+    "https://asibackbone.github.io/Learning/articles/2026/useful-api-errors-without-exception-details.html": {
+      "sourceBlobSha": "63b372c18f4a19a5f243dbd8fea88d35dd34cf9f",
+      "postId": "2128508784100126764",
+      "postedAtUtc": "2026-12-03T15:16:54.7353207+00:00"
     }
   },
   "deferredPublications": {}
