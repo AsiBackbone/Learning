@@ -10,6 +10,7 @@ AsiBackbone Learning articles are standalone technical arguments written for dir
 
 | If you are interested in... | Start with |
 | --- | --- |
+| An API that returns either a bare `500` or a stack trace, keeping exception messages and internal details out of error responses, a stable Problem Details contract with its own `type`, expected outcomes returned as results instead of thrown, one `IExceptionHandler` that logs once, a public trace ID that correlates with the log event, malformed requests that throw only in `Development`, status-code pages for errors without exceptions, `Development` behavior, cancellation, and responses that have already started | [Return Useful API Errors Without Leaking Exception Details](2026/useful-api-errors-without-exception-details.md) |
 | Approving MCP tools once and calling them later, tool descriptions and input schemas that change after review, `notifications/tools/list_changed`, definition fingerprints and canonicalization, call-time reapproval, host-owned argument contracts, untrusted tool output, and decision records without secrets | [You Approved an MCP Tool Yesterday. What Changed Before It Ran?](2026/mcp-tool-definition-changed-after-approval.md) |
 | Picking up a newer `dotnet new` template release in a customized application, what `--force` overwrites and leaves behind, changed template defaults, clean old and new scaffolds, `.gitattributes` and CRLF patch failures, merge versus cherry-pick versus patch, lock-file regeneration, and EF Core migrations during a refresh | [How to Update a Scaffolded .NET Application Without Overwriting Your Code](2026/updating-a-dotnet-template-without-overwriting-customizations.md) |
 | Declaring a security advisory remediated after a runtime or SDK update, previously generated or scaffolded source, app-local NuGet packages, self-contained deployments, reading an advisory by affected component, and remediation evidence | [Updating .NET Did Not Fix the Code Your Template Generated](2026/updating-dotnet-does-not-fix-generated-code.md) |
@@ -65,6 +66,14 @@ Once released, that URL is treated as permanent. Reorganizing tutorials, archite
 The Learning site is the canonical publication host. Cross-posted copies should point back to the Learning article when the external platform supports canonical attribution.
 
 ## 2026 Archive
+
+### [Return Useful API Errors Without Leaking Exception Details](2026/useful-api-errors-without-exception-details.md)
+
+**Christopher D. Cavell** · **December 3, 2026**
+
+A shipment API's ledger fails with an exception whose message holds a connection string, and the API either returns a bare `500` that no one can trace or a Problem Details document with the exception, the stack trace, and the password inside it. This beginner-to-intermediate article separates the two audiences of an error. Expected outcomes such as "not found" are returned as results with their own stable `type`; everything unexpected crosses one `IExceptionHandler` that builds a generic Problem Details response from constants, logs the exception once, and returns a trace ID that helps support correlate the response with that event, narrowing the search by event ID, time, and route. It explains why ASP.NET Core 10 logs a handled failure once where versions 8 and 9 logged it twice, what a trace ID can and cannot identify, why the same malformed request is answered directly in production but thrown into the handler in `Development`, and how to keep it at `400`. It gives error statuses that never involve an exception their own path through status-code pages, and covers the developer exception page, cancellation as a separate policy, and why a streaming response that has started cannot be replaced. Fifteen integration tests plant a synthetic secret and pin the status, media type, stable members, trace-ID correlation, and the secret's absence separately.
+
+Permanent URL: `https://asibackbone.github.io/Learning/articles/2026/useful-api-errors-without-exception-details.html`
 
 ### [You Approved an MCP Tool Yesterday. What Changed Before It Ran?](2026/mcp-tool-definition-changed-after-approval.md)
 

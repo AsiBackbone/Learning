@@ -963,7 +963,7 @@ Lead to Your Dependency Injection Lifetime Is an Ownership Decision for typed cl
 
 ## Outstanding Candidates — Basic to Intermediate
 
-All candidates 1–28 above are marked published, and candidate 29 is now published as well. The six candidates below extend the practical ASP.NET Core foundations introduced by articles 26–28. Each candidate now has a dedicated implementation issue linked below. The proposed order moves from request behavior and public errors to configuration, diagnostics, persistence, and testing.
+All candidates 1–28 above are marked published, and candidates 29 and 30 are now published as well. The six candidates below extend the practical ASP.NET Core foundations introduced by articles 26–28. Each candidate now has a dedicated implementation issue linked below. The proposed order moves from request behavior and public errors to configuration, diagnostics, persistence, and testing.
 
 ### 29. Why Moving ASP.NET Core Middleware Breaks Your Endpoint
 
@@ -999,7 +999,8 @@ Lead to Middleware Ordering Changes Behavior for the complete dependency graph a
 - **Level:** Basic to intermediate
 - **Implementation issue:** [#519](https://github.com/AsiBackbone/Learning/issues/519)
 - **Publication order:** 2 of 6
-- **Candidate slug:** `useful-api-errors-without-exception-details`
+- **Publication:** [Published December 3, 2026](../docs/articles/2026/useful-api-errors-without-exception-details.md)
+- **Permanent slug:** `useful-api-errors-without-exception-details`
 
 #### Reader / search problem
 
