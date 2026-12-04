@@ -25,11 +25,23 @@ Versioned release records support provenance and reproducibility. They do not im
 Stable release evidence is defined in [RELEASE.md](RELEASE.md). Each stable
 release attaches its exact release notes, a scoped SPDX inventory of the tracked
 sample source and locked NuGet dependencies, and a hash manifest directly to the
-GitHub Release. Current-workflow releases also carry Sigstore-signed GitHub
+GitHub Release. Releases from 1.0.0 onward also carry Sigstore-signed GitHub
 provenance attestations for those files, verified against the pinned release
 workflow identity, and releases after 1.5.0 attach the attestation bundle as
-`release-evidence.sigstore.json`. Temporary Actions artifacts are diagnostic
-copies, not the durable record.
+`release-evidence.sigstore.json`. The 0.15.0 evidence files were attached
+after that release was published, when the release-evidence workflow was
+introduced, but no provenance attestation exists for their digests. They can be
+checked only against the hashes in their own unsigned manifest, which shows
+integrity, not origin, and they are not backfilled. Temporary Actions artifacts
+are diagnostic copies, not the durable record.
+
+This model follows the organization
+[release artifact signing and supply-chain trust policy](https://github.com/AsiBackbone/.github/blob/main/assurance/SIGSTORE.md).
+Learning publishes no NuGet package, binary or container image, so native NuGet
+author signing does not apply. GitHub source archives, Zenodo records and the
+documentation site are not signed; see
+[RELEASE.md](RELEASE.md#organization-policy-alignment) for the inventory and
+what each signal does and does not establish.
 
 The release SBOM is an inventory, not a vulnerability report or proof that the
 samples and dependencies are vulnerability-free. Code-scanning and dependency
