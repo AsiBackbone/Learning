@@ -136,8 +136,6 @@ Inventory recheck on 2026-12-04, from the GitHub Releases API (asset names and S
 | `v0.15.0` | Release notes, samples SBOM, `release-evidence-manifest.json` | None. The attestation API returns no attestation for these asset digests; see the table above. |
 | `v0.1.0` to `v0.14.0` | None | Nothing to sign. |
 
-**Organization record:** the policy's Learning row records attestations published beginning with 1.6.0 and says earlier evidence releases verify through the GitHub attestation API. That holds for `v1.0.0` to `v1.5.0` but not for `v0.15.0`, which has no attestation. The correction to that row is tracked on [AsiBackbone/.github#83](https://github.com/AsiBackbone/.github/issues/83). Until it lands, this inventory is authoritative for Learning's per-release coverage, as the policy itself defers implementation detail to the producing repository.
-
 No release carries a package, binary, container image, installer or independently produced archive. This recheck relied on the GitHub API and workflow results. To re-verify a signed evidence release (`v1.0.0` or later) independently, run `./scripts/Test-ReleaseSignatures.ps1 -TagName vMAJOR.MINOR.PATCH -IncludeNegativeTests`. The script requires every evidence subject to verify, so it is not a check for the other releases: for `v0.15.0` it fails with HTTP 404 from the attestation API, which is the expected result of the recorded gap rather than a broken verifier, and `v0.1.0` to `v0.14.0` have no assets to verify.
 
 ## Backfills
