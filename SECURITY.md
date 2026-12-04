@@ -28,9 +28,12 @@ sample source and locked NuGet dependencies, and a hash manifest directly to the
 GitHub Release. Releases from 1.0.0 onward also carry Sigstore-signed GitHub
 provenance attestations for those files, verified against the pinned release
 workflow identity, and releases after 1.5.0 attach the attestation bundle as
-`release-evidence.sigstore.json`. The 0.15.0 evidence predates the attested
-workflow and is not signed. Temporary Actions artifacts are diagnostic copies,
-not the durable record.
+`release-evidence.sigstore.json`. The 0.15.0 evidence files were attached
+after that release was published, when the release-evidence workflow was
+introduced, but no provenance attestation exists for their digests. They can be
+checked only against the hashes in their own unsigned manifest, which shows
+integrity, not origin, and they are not backfilled. Temporary Actions artifacts
+are diagnostic copies, not the durable record.
 
 This model follows the organization
 [release artifact signing and supply-chain trust policy](https://github.com/AsiBackbone/.github/blob/main/assurance/SIGSTORE.md).
