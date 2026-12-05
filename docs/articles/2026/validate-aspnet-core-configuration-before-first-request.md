@@ -26,7 +26,7 @@ x_question: "Which setting surprised you by winning in production?"
 
 **License:** Original prose is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), and original code examples are additionally offered under the [MIT License](https://opensource.org/license/mit), as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md). Third-party material, where identified, remains under its original license.
 
-**What this article covers:** a deployment that starts normally and fails on the first export request; how ASP.NET Core composes configuration from several providers, and how to find which one supplied the winning value without printing it; one optional integration bound to typed options with explicit enablement; validation that requires an endpoint only when the integration is enabled; `ValidateOnStart`, which moves that failure to host startup; the difference between a binding failure and a validation failure, and why only one of them can be kept from repeating the value; three cases side by side, plus a cosmetic setting that is allowed to default; what startup validation does not guarantee, including reloads and whether the partner is reachable; and diagnostics that name a setting without exposing its value.
+**What this article covers:** a deployment that starts normally and fails on the first export request; how ASP.NET Core composes configuration from several providers, and how to find which one supplied the winning value without printing it; one optional integration bound to typed options with explicit enablement; validation that requires an endpoint only when the integration is enabled; `ValidateOnStart`, which moves that failure to host startup; the difference between a binding failure and a validation failure, and why only one of them can be kept from repeating the value; three endpoint cases side by side, plus the binding failure a disabled export still hits and a cosmetic setting that is allowed to default; what startup validation does not guarantee, including reloads and whether the partner is reachable; and diagnostics that name a setting without exposing its value.
 
 **In plain terms:** think of a pilot's pre-flight checklist. The checklist does not prove the destination airport is open, and it does not cover what happens once the aircraft is airborne. It catches what can be known on the ground, such as a missing chart for a route the pilot intends to fly, before passengers board. A route the pilot will not fly today does not need a chart.
 
@@ -179,7 +179,7 @@ public sealed class PartnerExportOptionsValidator : IValidateOptions<PartnerExpo
         else if (!IsAdmissibleEndpoint(options.Endpoint))
         {
             failures.Add(
-                "PartnerExport:Endpoint must be an absolute https URI with a host and no user information, query, or fragment.");
+                "PartnerExport:Endpoint must be an absolute HTTPS URI with a host and no user information, query, or fragment.");
         }
 
         // ApiKey is required, and TimeoutSeconds must be between 1 and 120 ...
@@ -199,7 +199,7 @@ The complete class is in the [appendix](#application-code). Several properties o
 
 **Every unmet requirement is reported together.** An operator who fixes the endpoint and redeploys, only to learn about the missing API key on the next attempt, loses a whole deployment cycle. The test `EveryUnmetRequirementIsReportedTogether` enables the export with no endpoint, no API key, and a zero timeout, and asserts three failures, one for each setting.
 
-**Messages name the setting and the rule, never the value.** "PartnerExport:Endpoint must be an absolute https URI" tells an operator exactly which key to fix. Echoing the value would be more convenient, and it would be a mistake: an endpoint URL can contain credentials in its user-information part (`https://user:password@host`) or a token in its query string, intentionally or by accident, and in this startup-failure path the host logs the exception that carries the message.
+**Messages name the setting and the rule, never the value.** "PartnerExport:Endpoint must be an absolute HTTPS URI" tells an operator exactly which key to fix. Echoing the value would be more convenient, and it would be a mistake: an endpoint URL can contain credentials in its user-information part (`https://user:password@host`) or a token in its query string, intentionally or by accident, and in this startup-failure path the host logs the exception that carries the message.
 
 The admissibility rule itself is deliberately narrow:
 
@@ -234,9 +234,9 @@ public static IServiceCollection AddPartnerExport(this IServiceCollection servic
 }
 ```
 
-Without `ValidateOnStart()`, validation runs the first time an options instance is created, as the [options documentation](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/options) explains. In the opening example, that would have been the first export request. With it, the options are created and validated while the host starts. An invalid configuration then makes `app.StartAsync()` (or `app.Run()`) throw an `OptionsValidationException`, and the host logs the failure and stops before it accepts a request.
+Without `ValidateOnStart()`, validation runs the first time an options instance is created, as the [options documentation](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/options) explains. In the opening example, that would have been the first export request. With it, the options are created and validated while the host starts. An invalid configuration then makes `app.StartAsync()` (or `app.Run()`) throw an `OptionsValidationException`, and the host logs the failure. In the tested application, startup fails before the server can accept a request.
 
-The theory `AnEnabledExportWithAnUnusableEndpointFailsBeforeServingARequest` runs eight endpoints that this policy rejects through this registration with the export enabled: a missing endpoint, a relative path, plain `http`, an `https` URL with credentials in its user information, one with a token in its query string, one with a secret in its fragment, and two that end in a bare `?` or `#`. For each one it asserts that:
+The theory `AnEnabledExportWithAPolicyRejectedEndpointFailsBeforeServingARequest` runs eight endpoints that this policy rejects through this registration with the export enabled: a missing endpoint, a relative path, plain HTTP, an HTTPS URL with credentials in its user information, one with a token in its query string, one with a secret in its fragment, and two that end in a bare `?` or `#`. For each one it asserts that:
 
 - starting the host throws `OptionsValidationException` with exactly one failure, and that failure names `PartnerExport:Endpoint`;
 - neither the exception nor anything in the captured logs, including the host's own "Hosting failed to start" error event, contains the synthetic API key, the synthetic secret planted in the URL, or the endpoint value itself;
@@ -258,7 +258,7 @@ The test `AValueThatCannotBeConvertedIsABindingFailureNotAValidationFailure` set
 
 In this test, the rejected timeout is harmless. But any key can receive a secret by mistake, and for a setting that normally carries one, the risk is real.
 
-Suppose a credential-bearing value is bound to a type whose conversion can fail, such as an endpoint bound to `Uri`. A malformed value containing a token could then be quoted in an exception message and in the startup log. That is why `Endpoint` is a `string` in this sample. A `string` property needs no type conversion, so once binding succeeds, every endpoint problem goes through the validator, whose messages you control. For settings whose malformed form could contain sensitive material, bind the raw value as a string and validate its shape yourself. That narrows one disclosure path; it does not guarantee that nothing else in binding, such as another property or a malformed settings file, can fail with a message of its own.
+Suppose a credential-bearing value is bound to a type whose conversion can fail, such as an endpoint bound to `Uri`. A malformed value containing a token could then be quoted in an exception message and in the startup log. That is why `Endpoint` is a `string` in this sample. A `string` property avoids the URI type-conversion failure, so once binding succeeds, endpoint-shape problems in this sample go through the validator, whose messages you control. For settings whose malformed form could contain sensitive material, bind the raw value as a string and validate its shape yourself. That narrows one disclosure path; it does not guarantee that nothing else in binding, such as another property or a malformed settings file, can fail with a message of its own.
 
 A third class of mistake fails neither way: a misspelled key binds nothing and raises nothing. For `PartnerExport:Endpiont`, the conditional rule catches the consequence, because the endpoint is missing while the export is enabled, but only if no other provider supplies a correctly spelled `Endpoint`. If a lower-priority file supplies a valid endpoint, the application can start with that older value, which is one more reason to review the composed configuration. That is luck, not a general guarantee: a misspelled `Enabled` leaves the export silently off, a misspelled `TimeoutSeconds` silently keeps the 30-second default, and a misspelled `SourceLabel` silently keeps `orders-api`. The binder can be asked to reject configuration keys that match no property by setting `BinderOptions.ErrorOnUnknownConfiguration` for a particular bind, for example `BindConfiguration(section, binder => binder.ErrorOnUnknownConfiguration = true)`; this sample does not use or test that option.
 
@@ -266,13 +266,13 @@ A third class of mistake fails neither way: a misspelled key binds nothing and r
 
 | Configuration | Startup | First `POST /exports/orders` | Test |
 | --- | --- | --- | --- |
-| Export disabled, with no endpoint or a leftover rejected one | Succeeds | `404`; nothing is sent | `ADisabledExportStartsWithoutAUsableEndpoint` (two cases) |
-| Export enabled, with a valid `https` endpoint and an API key | Succeeds | `202`; the sender receives the configured endpoint | `AnEnabledExportWithAValidEndpointStartsAndUsesIt` |
-| Export enabled, with the endpoint missing or rejected by the policy | **Fails** with `OptionsValidationException` naming `PartnerExport:Endpoint` | Never served | `AnEnabledExportWithAnUnusableEndpointFailsBeforeServingARequest` (eight cases) |
+| Export disabled, with no endpoint or a leftover rejected one | Succeeds | `404`; nothing is sent | `ADisabledExportStartsWithoutAnAdmissibleEndpoint` (two cases) |
+| Export enabled, with a valid HTTPS endpoint and an API key | Succeeds | `202`; the sender receives the configured endpoint | `AnEnabledExportWithAValidEndpointStartsAndUsesIt` |
+| Export enabled, with the endpoint missing or rejected by the policy | **Fails** with `OptionsValidationException` naming `PartnerExport:Endpoint` | Never served | `AnEnabledExportWithAPolicyRejectedEndpointFailsBeforeServingARequest` (eight cases) |
 
 The first row covers the endpoint rules only. A disabled export still fails startup when any value cannot be converted to its property's type, as `ADisabledExportStillHasToBind` shows.
 
-One more case deliberately stays out of the failure column: the export enabled with a valid endpoint and no `SourceLabel`. The test `AMissingCosmeticSettingUsesItsDefault` asserts that the application starts and the export uses the default label `orders-api`. A missing label does not change what the export does or whom it reaches, so a default is the right answer. Whether a setting deserves a startup failure depends on whether running without it would do the wrong thing, not on whether it appears in the settings file.
+One more case deliberately stays out of the failure column: the export enabled with a valid endpoint and without `PartnerExport:SourceLabel` configured. The test `AMissingCosmeticSettingUsesItsDefault` asserts that the application starts and the export uses the default label `orders-api`. A missing label does not change what the export does or whom it reaches, so a default is the right answer. Whether a setting deserves a startup failure depends on whether running without it would do the wrong thing, not on whether it appears in the settings file.
 
 None of these tests calls the partner. The sender is a recording fake; the tests check which endpoint *would* be used, not whether anything answers there.
 
@@ -282,7 +282,7 @@ None of these tests calls the partner. The sender is a recording fake; the tests
 
 ### What a valid shape does not prove
 
-An endpoint that passes the validator is an absolute `https` URI without embedded credentials. It might still name a host that does not exist, a partner that is down, a certificate that does not validate, or a server that belongs to someone else entirely. Shape validation is cheap, deterministic, and independent of the network, which is what makes it safe at startup. Reachability and trust are separate questions:
+An endpoint that passes the validator is an absolute HTTPS URI without embedded credentials. It might still name a host that does not exist, a partner that is down, a certificate that does not validate, or a server that belongs to someone else entirely. Shape validation is cheap, deterministic, and independent of the network, which is what makes it safe at startup. Reachability and trust are separate questions:
 
 - **Reachability** belongs to a dependency-specific health check or status signal. For an optional integration, report the partner's unavailability separately from application-wide readiness: some platforms take an instance out of traffic when its readiness check fails, which would stop unrelated features too. Include a dependency in readiness only when the application cannot safely do its intended work without it. Making host startup depend on a third party's availability turns their outage into yours.
 - **Trust** belongs to TLS certificate validation on the outbound connection, to an allow-list of permitted partner hosts when the setting can be influenced from outside the application's trusted deployment boundary, and to the authentication the partner requires. An allow-list should compare normalized host names and be backed by ordinary outbound-network controls; URI shape validation alone is not a defense against server-side request forgery.
@@ -295,7 +295,7 @@ Some configuration providers can reload while the application runs. JSON files c
 
 In `IOptionsKeepsTheFirstValueItReadAcrossAReload`, one export uses the original endpoint, then the endpoint changes to another valid URL and the configuration reloads. The second export still uses the original endpoint, because `IOptions<T>` is a singleton that does not re-read configuration once it has been created. `IOptionsMonitor<T>.CurrentValue` reports the new endpoint. (`IOptionsSnapshot<T>`, which this sample does not use, is scoped: its value is computed on first access and cached for that scope, typically one HTTP request, so it suits scoped request-handling code, while `IOptionsMonitor<T>` is a singleton that background services can also use.)
 
-In `AnInvalidReloadFailsWhereTheValueIsReadNotAtStartup`, the host starts successfully, then the endpoint changes to plain `http` and the configuration reloads. The test shows both the failure and the recovery:
+In `AnInvalidReloadFailsWhereTheValueIsReadNotAtStartup`, the host starts successfully, then the endpoint changes to plain HTTP and the configuration reloads. The test shows both the failure and the recovery:
 
 - `Reload()` itself throws. In this test, the options monitor rebuilt and revalidated the options inside the reload notification, so the `OptionsValidationException`, wrapped in an `AggregateException`, went to the test's call to `Reload()`, and the started host remained running. A reload triggered by a file watcher was not tested; there the failure would likely surface on the provider's change-notification path, and how it is handled depends on the provider and the host.
 - Every read of `IOptionsMonitor<T>.CurrentValue` now throws.
@@ -326,9 +326,9 @@ The appendix contains eleven test methods, two of them parameterized theories, w
 | --- | --- |
 | Without validation, the host starts and the first export request fails with `ArgumentNullException` | `WithoutValidationTheAppStartsAndTheFirstExportFails` |
 | An environment variable overrides both JSON files; the winning provider is identified for four keys, and no description contains the values | `AHigherPrecedenceProviderOverridesTheCheckedInFiles` |
-| A disabled export starts with no endpoint, or with a rejected one, and returns `404` without sending | `ADisabledExportStartsWithoutAUsableEndpoint` |
+| A disabled export starts with no endpoint, or with a rejected one, and returns `404` without sending | `ADisabledExportStartsWithoutAnAdmissibleEndpoint` |
 | An enabled export with a valid endpoint starts and sends to that endpoint | `AnEnabledExportWithAValidEndpointStartsAndUsesIt` |
-| Eight endpoints rejected by the policy each fail startup with one failure naming `PartnerExport:Endpoint`; no planted secret or endpoint value appears in the exception or the captured logs; no request reaches the application | `AnEnabledExportWithAnUnusableEndpointFailsBeforeServingARequest` |
+| Eight endpoints rejected by the policy each fail startup with one failure naming `PartnerExport:Endpoint`; no planted secret or endpoint value appears in the exception or the captured logs; no request reaches the application | `AnEnabledExportWithAPolicyRejectedEndpointFailsBeforeServingARequest` |
 | A missing endpoint, a missing API key, and an out-of-range timeout are reported together, in that order | `EveryUnmetRequirementIsReportedTogether` |
 | A value that cannot be converted fails startup as a binding failure, not a validation failure, and the binder's message and the startup log repeat the raw value | `AValueThatCannotBeConvertedIsABindingFailureNotAValidationFailure` |
 | A disabled export still fails startup when a value cannot be converted, because binding runs before the validator | `ADisabledExportStillHasToBind` |
@@ -522,7 +522,7 @@ public sealed class PartnerExportOptionsValidator : IValidateOptions<PartnerExpo
         else if (!IsAdmissibleEndpoint(options.Endpoint))
         {
             failures.Add(
-                $"{EndpointKey} must be an absolute https URI with a host and no user information, query, or fragment.");
+                $"{EndpointKey} must be an absolute HTTPS URI with a host and no user information, query, or fragment.");
         }
 
         if (string.IsNullOrWhiteSpace(options.ApiKey))
@@ -882,7 +882,7 @@ public sealed class ConfigurationStartupTests
     [Theory]
     [InlineData(null)]
     [InlineData("not a url")]
-    public async Task ADisabledExportStartsWithoutAUsableEndpoint(string? endpoint)
+    public async Task ADisabledExportStartsWithoutAnAdmissibleEndpoint(string? endpoint)
     {
         var settings = new Dictionary<string, string?> { ["PartnerExport:Enabled"] = "false" };
         if (endpoint is not null)
@@ -921,7 +921,7 @@ public sealed class ConfigurationStartupTests
     [InlineData($"https://partner.example.com/v2/orders#{Synthetic.EndpointSecret}")]
     [InlineData("https://partner.example.com/v2/orders?")]
     [InlineData("https://partner.example.com/v2/orders#")]
-    public async Task AnEnabledExportWithAnUnusableEndpointFailsBeforeServingARequest(string? endpoint)
+    public async Task AnEnabledExportWithAPolicyRejectedEndpointFailsBeforeServingARequest(string? endpoint)
     {
         await using var test = TestApp.FromSettings(Settings.EnabledWith(endpoint));
 
