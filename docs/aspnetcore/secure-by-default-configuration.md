@@ -783,6 +783,7 @@ Before moving on, you should be able to answer:
 ## Related Content
 
 - [ASP.NET Core learning area](index.md)
+- [Catch Broken ASP.NET Core Configuration Before the First Request](../articles/2026/validate-aspnet-core-configuration-before-first-request.md), a standalone article that follows one optional integration from layered providers to typed options, conditional validation, and `ValidateOnStart`, with tests that prove startup diagnostics never print the planted secrets
 - [Middleware Ordering Changes Behavior](middleware-ordering-changes-behavior.md)
 - [Trust Boundaries and Least Privilege](../security/trust-boundaries-and-least-privilege.md)
 - [Secret Handling Across Trust Boundaries](../security/secret-handling-across-trust-boundaries.md)
