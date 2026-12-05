@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "account": "jackdaw-patio",
-  "cursorSha": "7eb10d99341031cf2c89611e667c9ef76376c57e",
+  "cursorSha": "df2f7e66f33296ba42e5c6fd5d74367d60d0ec25",
   "receipts": {
     "https://asibackbone.github.io/Learning/articles/2026/validate-ai-tool-call-before-execution.html": {
       "sourceBlobSha": "95c90751f6ee686961e8c82e83f857598838e6a6",
@@ -147,6 +147,11 @@
       "sourceBlobSha": "63b372c18f4a19a5f243dbd8fea88d35dd34cf9f",
       "postId": "2128508784100126764",
       "postedAtUtc": "2026-12-03T15:16:54.7353207+00:00"
+    },
+    "https://asibackbone.github.io/Learning/articles/2026/validate-aspnet-core-configuration-before-first-request.html": {
+      "sourceBlobSha": "08d1d86a186fb986a39f716448234167c2656ced",
+      "postId": "2129325419413573696",
+      "postedAtUtc": "2026-12-05T21:21:55.7458538+00:00"
     }
   },
   "deferredPublications": {}
