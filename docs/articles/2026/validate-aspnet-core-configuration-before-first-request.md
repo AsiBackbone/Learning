@@ -3,7 +3,7 @@ title: Catch Broken ASP.NET Core Configuration Before the First Request
 description: Bind an optional ASP.NET Core integration to typed options, validate it only when enabled, and fail at startup without printing secret values.
 author: Christopher D. Cavell
 published: "2026-12-05"
-summary: An ASP.NET Core application can start, pass its health check, and still fail on the first request that reaches a feature whose setting is missing or malformed. Follow one optional outbound integration from layered configuration providers to typed options. Find which provider supplied the value that won without printing the value. Make enablement explicit, require the endpoint only when the feature is enabled, and use ValidateOnStart so an unusable endpoint stops the host before it serves traffic. The validation messages name settings, never values. The article separates binding failures, which can echo the raw value, from validation failures, and shows what startup validation does not cover, including later reloads and whether the remote service is reachable or trustworthy.
+summary: An ASP.NET Core application can start, pass a general health check that does not exercise an optional integration, and still fail on the first request that reaches a feature whose setting is missing or malformed. Follow one optional outbound integration from layered configuration providers to typed options. Find which provider supplied the value that won without printing the value. Make enablement explicit, require the endpoint only when the feature is enabled, and use ValidateOnStart so an invalid endpoint stops the host before it serves traffic. The validation messages name settings, never values. The article separates binding failures, which can echo the raw value, from validation failures, and shows what startup validation does not cover, including later reloads and whether the remote service is reachable or trustworthy.
 feed: true
 x_post: Validate what an enabled feature needs before serving traffic. Name the setting, never its value.
 x_hashtags:
@@ -20,7 +20,7 @@ x_question: "Which setting surprised you by winning in production?"
 
 **Prerequisites:** Comfortable reading basic C# and ASP.NET Core minimal API code, and registering services with `builder.Services`. Configuration providers, typed options, `IValidateOptions<T>`, `ValidateOnStart`, and integration tests with `TestServer` are introduced in the article. No AsiBackbone package or prior Learning material is required.
 
-**Sample scope:** `BindConfiguration` and `ValidateOnStart` arrived in .NET 6; the other options APIs used here (`IValidateOptions<T>`, `IOptions<T>`, and `IOptionsMonitor<T>`) predate them. The sample targets .NET 10. The default provider order described is the one `WebApplication.CreateBuilder` uses. Three behaviors were observed only in the tests and are labeled where they appear: the binder's exception message, what a reload does, and when `IOptions<T>` is first built. They were observed on .NET 10 and can change between versions. Authentication, authorization, the handling of the exported data, and the real outbound HTTP call are deliberately left out to isolate configuration and options validation; a production export endpoint needs access controls of its own. The orders API, the partner, every host name, and every key in the sample are fictional.
+**Sample scope:** All the options APIs used here (`BindConfiguration`, `IValidateOptions<T>`, `ValidateOnStart`, `IOptions<T>`, and `IOptionsMonitor<T>`) are available from .NET 6, the release that added `ValidateOnStart`. The sample targets .NET 10. The default provider order described is the one `WebApplication.CreateBuilder` uses. Four behaviors were observed only in the tests and are labeled where they appear: the binder's exception message, the rejection of endpoints that end in a bare `?` or `#`, what a reload does, and when `IOptions<T>` is first built. They were observed on .NET 10 and can change between versions. Authentication, authorization, the handling of the exported data, and the real outbound HTTP call are deliberately left out to isolate configuration and options validation; a production export endpoint needs access controls of its own. The orders API, the partner, every host name, and every key in the sample are fictional.
 
 **Verification:** The application code, project files, and eleven in-process test methods in the [appendix](#appendix-complete-code), two of them parameterized theories, which together run nineteen test cases, were compiled and run on .NET 10, and all nineteen cases passed on three consecutive runs; the appendix records the [environment and command](#environment-used-for-verification). Each behavior the article attributes to a named test is pinned by that test. Statements attributed to Microsoft's documentation reflect that documentation as of December 5, 2026, and were not otherwise tested. That includes the full default provider order (user secrets, command-line arguments, and the host-configuration fallback are not in the tests), the environment-variable naming rule beyond the one case tested, and what the documentation says about Secret Manager and environment variables as secret stores.
 
@@ -100,9 +100,9 @@ The test `AHigherPrecedenceProviderOverridesTheCheckedInFiles` builds exactly th
 
 ### Find the provider without printing the value
 
-When a value surprises you, the first instinct is to dump the configuration. Don't: a dump can expose every connection string, API key, token, and other sensitive value the providers supplied. `IConfigurationRoot.GetDebugView()` is useful on a developer's machine for exactly this reason, and dangerous in a shared log for the same reason.
+When a value surprises you, the first instinct is to dump the configuration. Don't: a dump can expose connection strings, API keys, tokens, and other sensitive values supplied through configuration providers. `IConfigurationRoot.GetDebugView()` is useful on a developer's machine for exactly this reason, and dangerous in a shared log for the same reason.
 
-The question "which provider supplied this key?" can be answered without retaining, inspecting, or emitting the value. Providers are kept in the order they were added, and each can say whether it has a key:
+The question "which provider supplied this key?" can be answered without the application code retaining, inspecting, or emitting the value. Providers are kept in the order they were added, and each can say whether it has a key:
 
 ```csharp
 public static string? WinningProvider(IConfigurationRoot configuration, string key)
@@ -120,7 +120,7 @@ public static string? WinningProvider(IConfigurationRoot configuration, string k
 }
 ```
 
-`TryGet` does retrieve the value through its output parameter, but the discard (`out _`) means this helper never keeps or prints it. What comes back is the provider's description: for a JSON file it names the file, and for the environment variable provider it names the prefix, if there is one. Treat that description as diagnostic text for an operator, not as a stable identifier to parse or to use in application logic. This sample relies on the descriptions of the built-in JSON and environment variable providers; review what a custom or third-party provider's `ToString()` returns before logging it, and report only `provider.GetType().Name` if you cannot be sure it is safe. The same test asserts that the endpoint and the API key came from the environment variable provider, that `Enabled` came from `appsettings.Production.json`, that `TimeoutSeconds` came from `appsettings.json`, and that none of those descriptions contains the API key or the overriding endpoint.
+`TryGet` does retrieve the value through its output parameter, but the discard (`out _`) means this helper never keeps or prints it. What comes back is the provider's description: for a JSON file it names the file by the path it was registered with, which can reveal directory layout in a shared log, and for the environment variable provider it names the prefix, if there is one. Treat that description as diagnostic text for an operator, not as a stable identifier to parse or to use in application logic. This sample relies on the descriptions of the built-in JSON and environment variable providers; review what a custom or third-party provider's `ToString()` returns before logging it, and report only `provider.GetType().Name` if you cannot be sure it is safe. The same test asserts that the endpoint and the API key came from the environment variable provider, that `Enabled` came from `appsettings.Production.json`, that `TimeoutSeconds` came from `appsettings.json`, and that none of those descriptions contains the API key or the overriding endpoint. Those assertions on description text verify the test; they are not a pattern for application code.
 
 The helper reports which provider holds a key, and that provider wins even if the value it holds is empty. It returns nothing for a key that no provider has, and it cannot tell you why a value is present; that answer lives in your deployment process.
 
@@ -152,7 +152,7 @@ Four decisions are visible in this class.
 
 **Required is conditional.** `Endpoint` and `ApiKey` are nullable because they are legitimately absent when the export is disabled. They are required only when `Enabled` is `true`. Marking them `[Required]` with data annotations would fail every environment that does not use the export.
 
-**Some values may default.** `TimeoutSeconds` has a sensible default, and `SourceLabel` is cosmetic: it appears in the export file's header, and a missing label hurts nobody. Neither needs to stop the application. Failing startup for every optional setting trains people to paste placeholder values to make the error go away, which is worse than the missing value.
+**Some values may default.** `TimeoutSeconds` has a sensible default, and `SourceLabel` is cosmetic in this sample: it appears in the export file's header, and the default does not change where the export goes or whether it is delivered. Neither needs to stop the application. Failing startup for every optional setting trains people to paste placeholder values to make the error go away, which is worse than the missing value.
 
 **The endpoint is a `string`, not a `Uri`.** That choice is about diagnostics; [Binding failures are not validation failures](#binding-failures-are-not-validation-failures) explains it.
 
@@ -195,9 +195,11 @@ The complete class is in the [appendix](#application-code). Three properties of 
 
 **A disabled feature skips the feature's rules, not binding.** When `Enabled` is `false`, the validator returns success without checking the endpoint, the API key, or the timeout range, even if an old endpoint value is still present in some provider. That is the conditional rule doing its job; whether to clean up stale values is a separate housekeeping decision. Binding still runs before the validator, though, so a value that cannot be converted to its property's type stops startup even when the export is off; see [Binding failures are not validation failures](#binding-failures-are-not-validation-failures).
 
+**The rules are the same for every options name.** The validator ignores its `name` parameter, so a named options instance of this type would get the same rules; the sample uses only the default name.
+
 **Every unmet requirement is reported together.** An operator who fixes the endpoint and redeploys, only to learn about the missing API key on the next attempt, loses a whole deployment cycle. The test `EveryUnmetRequirementIsReportedTogether` enables the export with no endpoint, no API key, and a zero timeout, and asserts three failures, one for each setting.
 
-**Messages name the setting and the rule, never the value.** "PartnerExport:Endpoint must be an absolute https URI" tells an operator exactly which key to fix. Echoing the value would be more convenient, and it would be a mistake: an endpoint URL can contain credentials in its user-information part (`https://user:password@host`) or a token in its query string, intentionally or by accident, and the message will be logged.
+**Messages name the setting and the rule, never the value.** "PartnerExport:Endpoint must be an absolute https URI" tells an operator exactly which key to fix. Echoing the value would be more convenient, and it would be a mistake: an endpoint URL can contain credentials in its user-information part (`https://user:password@host`) or a token in its query string, intentionally or by accident, and in this startup-failure path the host logs the exception that carries the message.
 
 The admissibility rule itself is deliberately narrow:
 
@@ -212,7 +214,7 @@ private static bool IsAdmissibleEndpoint(string value) =>
     && uri.Fragment.Length == 0;
 ```
 
-It rejects a relative path, plain `http`, embedded credentials, a query string, and a fragment, because each one is either unusable or a sign that a secret has ended up in the wrong setting. On .NET 10, a trailing bare `?` or `#` is rejected too; the theory below includes both. It does not resolve the host name, open a connection, or check a certificate; see [What a valid shape does not prove](#what-a-valid-shape-does-not-prove).
+It rejects a relative path and plain HTTP because they break this integration's endpoint requirements. It rejects user information, a query string, and a fragment as policy: they can carry credentials, tokens, or request-specific data that does not belong in a configured base endpoint. With this predicate on .NET 10, endpoints that end in a bare `?` or `#` are rejected too; the theory below pins both cases. It does not resolve the host name, open a connection, or check a certificate; see [What a valid shape does not prove](#what-a-valid-shape-does-not-prove).
 
 ## Move the Failure to Startup with ValidateOnStart
 
@@ -234,7 +236,7 @@ public static IServiceCollection AddPartnerExport(this IServiceCollection servic
 
 Without `ValidateOnStart()`, validation runs the first time an options instance is created, as the [options documentation](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/options) explains. In the opening example, that would have been the first export request. With it, the options are created and validated while the host starts. An invalid configuration then makes `app.StartAsync()` (or `app.Run()`) throw an `OptionsValidationException`, and the host logs the failure and stops before it accepts a request.
 
-The theory `AnEnabledExportWithAnUnusableEndpointFailsBeforeServingARequest` runs eight unusable endpoints through this registration with the export enabled: a missing endpoint, a relative path, plain `http`, an `https` URL with credentials in its user information, one with a token in its query string, one with a secret in its fragment, and two that end in a bare `?` or `#`. For each one it asserts that:
+The theory `AnEnabledExportWithAnUnusableEndpointFailsBeforeServingARequest` runs eight endpoints that this policy rejects through this registration with the export enabled: a missing endpoint, a relative path, plain `http`, an `https` URL with credentials in its user information, one with a token in its query string, one with a secret in its fragment, and two that end in a bare `?` or `#`. For each one it asserts that:
 
 - starting the host throws `OptionsValidationException` with exactly one failure, and that failure names `PartnerExport:Endpoint`;
 - neither the exception nor anything in the captured logs, including the host's own "Hosting failed to start" error event, contains the synthetic API key, the synthetic secret planted in the URL, or the endpoint value itself;
@@ -242,7 +244,7 @@ The theory `AnEnabledExportWithAnUnusableEndpointFailsBeforeServingARequest` run
 
 That establishes absence from the exception and from the logging pipeline the test configures. It does not establish absence from every host-level diagnostic, telemetry, debugger, or crash-reporting channel.
 
-In a typical deployment, an unhandled startup failure makes the process exit with a nonzero code. How the deployment platform reports that, and whether the previous version keeps running, depends on its configuration. That is where this failure belongs: in front of the person deploying, not in front of the partner.
+The test shows that `StartAsync()` throws; it does not run a separate process. In a typical deployment, an unhandled startup failure fails the startup operation and commonly ends the process with a nonzero exit code. How the deployment platform reports that, and whether the previous version keeps running, depends on its configuration. That is where this failure belongs: in front of the person deploying, not in front of the partner.
 
 ### Binding failures are not validation failures
 
@@ -254,17 +256,21 @@ A **validation failure** happens after binding has succeeded: every value conver
 
 The test `AValueThatCannotBeConvertedIsABindingFailureNotAValidationFailure` sets `PartnerExport:TimeoutSeconds` to `thirty`. It asserts that startup throws an `InvalidOperationException` that is not an `OptionsValidationException`, that its message names `PartnerExport:TimeoutSeconds` and `System.Int32`, and that no request reached the application. It also pins something worth knowing: on .NET 10, the binder's message repeats the raw value (`'thirty'`), and the host's startup-failure log repeats the exception.
 
-In this test, the rejected timeout is harmless. But any key can receive a secret by mistake, and for a setting that normally carries one, the risk is real. Suppose a credential-bearing value is bound to a type whose conversion can fail, such as an endpoint bound to `Uri`. A malformed value containing a token could then be quoted in an exception message and in the startup log. That is why `Endpoint` is a `string` in this sample: binding a scalar value to a `string` avoids a type-conversion failure, so once binding succeeds, every endpoint problem goes through the validator, whose messages you control. For settings whose malformed form could contain sensitive material, bind the raw value as a string and validate its shape yourself. That narrows one disclosure path; it does not guarantee that nothing else in binding, such as another property or a malformed settings file, can fail with a message of its own.
+In this test, the rejected timeout is harmless. But any key can receive a secret by mistake, and for a setting that normally carries one, the risk is real.
 
-A third class of mistake fails neither way: a misspelled key binds nothing and raises nothing. For `PartnerExport:Endpiont`, the conditional rule catches the consequence, because the endpoint is missing while the export is enabled. That is luck, not a general guarantee: a misspelled `Enabled` leaves the export silently off, a misspelled `TimeoutSeconds` silently keeps the 30-second default, and a misspelled `SourceLabel` silently keeps `orders-api`. The binder can be asked to reject configuration keys that match no property by setting `BinderOptions.ErrorOnUnknownConfiguration` for a particular bind, for example `BindConfiguration(section, binder => binder.ErrorOnUnknownConfiguration = true)`; this sample does not use or test that option.
+Suppose a credential-bearing value is bound to a type whose conversion can fail, such as an endpoint bound to `Uri`. A malformed value containing a token could then be quoted in an exception message and in the startup log. That is why `Endpoint` is a `string` in this sample. A `string` property needs no type conversion, so once binding succeeds, every endpoint problem goes through the validator, whose messages you control. For settings whose malformed form could contain sensitive material, bind the raw value as a string and validate its shape yourself. That narrows one disclosure path; it does not guarantee that nothing else in binding, such as another property or a malformed settings file, can fail with a message of its own.
+
+A third class of mistake fails neither way: a misspelled key binds nothing and raises nothing. For `PartnerExport:Endpiont`, the conditional rule catches the consequence, because the endpoint is missing while the export is enabled, but only if no other provider supplies a correctly spelled `Endpoint`. If a lower-priority file does, the application starts with that older value, which is one more reason to review the composed configuration. That is luck, not a general guarantee: a misspelled `Enabled` leaves the export silently off, a misspelled `TimeoutSeconds` silently keeps the 30-second default, and a misspelled `SourceLabel` silently keeps `orders-api`. The binder can be asked to reject configuration keys that match no property by setting `BinderOptions.ErrorOnUnknownConfiguration` for a particular bind, for example `BindConfiguration(section, binder => binder.ErrorOnUnknownConfiguration = true)`; this sample does not use or test that option.
 
 ## Three Cases Side by Side
 
 | Configuration | Startup | First `POST /exports/orders` | Test |
 | --- | --- | --- | --- |
-| Export disabled, with no endpoint or a leftover unusable one | Succeeds | `404`; nothing is sent | `ADisabledExportStartsWithoutAUsableEndpoint` (two cases) |
+| Export disabled, with no endpoint or a leftover rejected one | Succeeds | `404`; nothing is sent | `ADisabledExportStartsWithoutAUsableEndpoint` (two cases) |
 | Export enabled, with a valid `https` endpoint and an API key | Succeeds | `202`; the sender receives the configured endpoint | `AnEnabledExportWithAValidEndpointStartsAndUsesIt` |
-| Export enabled, with the endpoint missing or unusable | **Fails** with `OptionsValidationException` naming `PartnerExport:Endpoint` | Never served | `AnEnabledExportWithAnUnusableEndpointFailsBeforeServingARequest` (eight cases) |
+| Export enabled, with the endpoint missing or rejected by the policy | **Fails** with `OptionsValidationException` naming `PartnerExport:Endpoint` | Never served | `AnEnabledExportWithAnUnusableEndpointFailsBeforeServingARequest` (eight cases) |
+
+The first row covers the endpoint rules only. A disabled export still fails startup when any value cannot be converted to its property's type, as `ADisabledExportStillHasToBind` shows.
 
 One more case deliberately stays out of the failure column: the export enabled with a valid endpoint and no `SourceLabel`. The test `AMissingCosmeticSettingUsesItsDefault` asserts that the application starts and the export uses the default label `orders-api`. A missing label does not change what the export does or whom it reaches, so a default is the right answer. Whether a setting deserves a startup failure depends on whether running without it would do the wrong thing, not on whether it appears in the settings file.
 
@@ -285,16 +291,16 @@ That gives three separate operational decisions: startup validation asks whether
 
 ### Reloads are not covered by ValidateOnStart
 
-Some configuration providers can reload while the application runs. JSON files can be watched for changes, and other providers can signal changes of their own. The [options documentation](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/options) notes that validation runs again when options are reloaded. What you observe depends on which options interface reads the value and on whether that options instance has been created yet, and two tests make it concrete. Both simulate a provider change by writing a new value and calling `IConfigurationRoot.Reload()`. Both behaviors were observed on .NET 10 with the synchronous validator used here; a later SDK, or asynchronous startup validation, may behave differently, so re-test before relying on the details.
+Some configuration providers can reload while the application runs. JSON files can be watched for changes, and other providers can signal changes of their own. The [options documentation](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/options) notes that validation runs again when options are reloaded. What you observe depends on which options interface reads the value and on whether that options instance has been created yet, and two tests make it concrete. Both simulate a provider change by setting a new value through `IConfigurationRoot` and then calling `Reload()`. Both behaviors were observed on .NET 10 with the synchronous validator used here; a later SDK, or asynchronous startup validation, may behave differently, so re-test before relying on the details.
 
-In `IOptionsKeepsTheFirstValueItReadAcrossAReload`, one export uses the original endpoint, then the endpoint changes to another valid URL and the configuration reloads. The second export still uses the original endpoint, because `IOptions<T>` is a singleton that does not re-read configuration once it has been created. `IOptionsMonitor<T>.CurrentValue` reports the new endpoint. (`IOptionsSnapshot<T>`, which this sample does not use, is scoped: it is computed once per request, so it suits request-handling code, while `IOptionsMonitor<T>` is a singleton that background services can also use.)
+In `IOptionsKeepsTheFirstValueItReadAcrossAReload`, one export uses the original endpoint, then the endpoint changes to another valid URL and the configuration reloads. The second export still uses the original endpoint, because `IOptions<T>` is a singleton that does not re-read configuration once it has been created. `IOptionsMonitor<T>.CurrentValue` reports the new endpoint. (`IOptionsSnapshot<T>`, which this sample does not use, is scoped: its value is computed on first access and cached for that scope, typically one HTTP request, so it suits request-handling code, while `IOptionsMonitor<T>` is a singleton that background services can also use.)
 
-In `AnInvalidReloadFailsWhereTheValueIsReadNotAtStartup`, the host starts successfully, then the endpoint changes to plain `http` and the configuration reloads. Three things happen:
+In `AnInvalidReloadFailsWhereTheValueIsReadNotAtStartup`, the host starts successfully, then the endpoint changes to plain `http` and the configuration reloads. The test shows both the failure and the recovery:
 
-- `Reload()` itself throws. In this test, the options monitor rebuilt and revalidated the options inside the reload notification, so the `OptionsValidationException`, wrapped in an `AggregateException`, went to the test's call to `Reload()`. A reload triggered by a file watcher would surface the failure on the watcher's callback path instead. The host keeps running.
+- `Reload()` itself throws. In this test, the options monitor rebuilt and revalidated the options inside the reload notification, so the `OptionsValidationException`, wrapped in an `AggregateException`, went to the test's call to `Reload()`, and the started host remained running. A reload triggered by a file watcher was not tested; there the failure would likely surface on the provider's change-notification path, and how it is handled depends on the provider and the host.
 - Every read of `IOptionsMonitor<T>.CurrentValue` now throws.
-- The first export request fails with `OptionsValidationException`. This is the subtle part. `ValidateOnStart` validated the options through the monitor, but `IOptions<T>` is created separately, on its first read. No request had read it before the change, so the first one built it from the changed configuration, validated it, and failed: exactly the failure startup validation was meant to prevent.
-- Neither interface cached the failure. When the test restores a valid endpoint and reloads again, `IOptionsMonitor<T>.CurrentValue` returns it and the next export succeeds.
+- The first export request fails with `OptionsValidationException`. This is the subtle part. `ValidateOnStart` validated the monitor's options instance during startup, while `IOptions<T>` keeps its own value, which had not been created yet. No request had read `IOptions<T>.Value` before the change, so the first one created that value from the changed configuration, validated it, and failed: exactly the failure startup validation was meant to prevent.
+- Both recover, by different routes. When the test restores a valid endpoint and reloads again, the reload replaces the monitor's entry, so `IOptionsMonitor<T>.CurrentValue` returns the valid endpoint; and because `IOptions<T>.Value` had never been created successfully, the next export creates it and succeeds.
 
 The conclusion is not that reloading is broken. It is that someone has to own it. If a setting can change while the application runs, decide which interface reads it: `IOptions<T>` for "the value at first read, from then on", or `IOptionsMonitor<T>` for "the current value, revalidated". Decide what a failed reload should do (keep the last good value, alert, or stop the feature), and test that decision. Keeping the last good value is something the application has to implement; `IOptionsMonitor<T>` does not do it for you, as the test shows. If a setting must not change at runtime, don't enable reloading for its source.
 
@@ -307,7 +313,7 @@ The sample's API key arrives through an environment variable, because that is a 
 Pulling the diagnostic rules together:
 
 - **Validation messages** name the key and the rule, never the value.
-- **Binding failures** quoted the raw value on .NET 10, so route problems with sensitive settings through your validator.
+- **Binding failures** quote the raw value on .NET 10, so route problems with sensitive settings through your validator.
 - **Provider lookups** report which provider won, not the value, and only when the provider's description is safe to log.
 - **Do not dump the configuration** to a log, an error page, or a diagnostics endpoint. If you must inspect it in a shared environment, `GetDebugView` has an overload that takes a function receiving each entry's context, including its key and value, and returns the text to print; use it to mask values.
 - **Plant synthetic secrets in tests** and assert their absence. A test that checks that the message mentions `PartnerExport:Endpoint` catches a vague message. Only a test that checks that the message does not contain `SYNTHETIC-endpoint-secret-0000` catches a leak.
@@ -320,9 +326,9 @@ The appendix contains eleven test methods, two of them parameterized theories, w
 | --- | --- |
 | Without validation, the host starts and the first export request fails with `ArgumentNullException` | `WithoutValidationTheAppStartsAndTheFirstExportFails` |
 | An environment variable overrides both JSON files; the winning provider is identified for four keys, and no description contains the values | `AHigherPrecedenceProviderOverridesTheCheckedInFiles` |
-| A disabled export starts with no endpoint, or with an unusable one, and returns `404` without sending | `ADisabledExportStartsWithoutAUsableEndpoint` |
+| A disabled export starts with no endpoint, or with a rejected one, and returns `404` without sending | `ADisabledExportStartsWithoutAUsableEndpoint` |
 | An enabled export with a valid endpoint starts and sends to that endpoint | `AnEnabledExportWithAValidEndpointStartsAndUsesIt` |
-| Eight unusable endpoints each fail startup with one failure naming `PartnerExport:Endpoint`; no planted secret or endpoint value appears in the exception or the captured logs; no request reaches the application | `AnEnabledExportWithAnUnusableEndpointFailsBeforeServingARequest` |
+| Eight endpoints rejected by the policy each fail startup with one failure naming `PartnerExport:Endpoint`; no planted secret or endpoint value appears in the exception or the captured logs; no request reaches the application | `AnEnabledExportWithAnUnusableEndpointFailsBeforeServingARequest` |
 | A missing endpoint, a missing API key, and an out-of-range timeout are reported together, in that order | `EveryUnmetRequirementIsReportedTogether` |
 | A value that cannot be converted fails startup as a binding failure, not a validation failure, and the binder's message and the startup log repeat the raw value | `AValueThatCannotBeConvertedIsABindingFailureNotAValidationFailure` |
 | A disabled export still fails startup when a value cannot be converted, because binding runs before the validator | `ADisabledExportStillHasToBind` |
@@ -349,9 +355,9 @@ The sample's endpoint reads its options through the singleton `IOptions<T>` serv
 
 ## The Short Answer
 
-Startup succeeds when nothing reads the settings at startup. Review the composed configuration, not the files: later providers win, and in a default ASP.NET Core application an environment variable such as `PartnerExport__Endpoint` overrides both JSON files. To find which provider supplied a value, ask each provider whether it has the key, discard the value, and report the provider.
+A configuration defect can survive startup when nothing creates and validates the affected options at that stage. Review the composed configuration, not the files: later providers win, and in a default ASP.NET Core application an environment variable such as `PartnerExport__Endpoint` overrides both JSON files. To find which provider supplied a value, ask each provider whether it has the key, discard the retrieved value, and report a description of the winning provider that is safe to log.
 
-Bind each optional integration to a typed options class with an explicit `Enabled` switch. Write one `IValidateOptions<T>` that checks nothing when the feature is disabled and, when it is enabled, reports every unmet requirement at once, naming settings and rules but never values. Register it with `ValidateOnStart()`, so an enabled feature with an unusable endpoint stops the host before it serves a request, while a disabled feature starts without one and a cosmetic setting falls back to its default. When a malformed setting could contain sensitive material, bind it as a string and validate it yourself, because a failed type conversion can quote the raw value.
+Bind each optional integration to a typed options class with an explicit `Enabled` switch. Write one `IValidateOptions<T>` that checks nothing when the feature is disabled and, when it is enabled, reports every unmet requirement at once, naming settings and rules but never values. Register it with `ValidateOnStart()`, so an enabled feature with a rejected endpoint stops the host before it serves a request, while a disabled feature starts without one and a cosmetic setting falls back to its default. When a malformed setting could contain sensitive material, bind it as a string and validate it yourself, because a failed type conversion can quote the raw value.
 
 Then be honest about the limits. A disabled feature skips your rules but not binding. A valid shape is not a reachable or trustworthy partner: check reachability with a dependency-specific health check, and trust with TLS and allow-lists. `ValidateOnStart` adds a validation step during host startup; it does not freeze the configuration or guarantee that later values stay valid, so decide who owns reloads. Keep production secrets in a real secret store, and plant synthetic secrets in your tests to verify that the diagnostic paths you test do not print them.
 
@@ -359,7 +365,7 @@ Then be honest about the limits. A disabled feature skips your rules but not bin
 
 ## Appendix: Complete Code
 
-The sample has two projects: an ASP.NET Core application project and a test project. Every file below was compiled and run as shown. The sample uses public .NET APIs and conventional ASP.NET Core registration patterns, but its application structure, tests, names, and comments were written for this article. It is offered under the MIT License, as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md).
+The sample has two projects: an ASP.NET Core application project and a test project. Every file below was compiled and run as shown. The sample uses public .NET APIs and conventional ASP.NET Core registration patterns, but its application structure, sample code, tests, names, and explanatory comments were written for this article. It is offered under the MIT License, as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md).
 
 ### Environment used for verification
 
@@ -624,7 +630,7 @@ using Microsoft.Extensions.Logging;
 
 namespace OrdersApi.Tests;
 
-/// <summary>Planted values. Each is fake; the tests prove none reaches a diagnostic.</summary>
+/// <summary>Planted values. Each is fake; the tests verify none appears in the exception or the captured logs.</summary>
 internal static class Synthetic
 {
     public const string ApiKey = "SYNTHETIC-export-key-0000";
@@ -671,7 +677,7 @@ internal sealed class CapturingLoggerProvider : ILoggerProvider
 }
 
 /// <summary>
-/// Builds the application on TestServer with configuration the test controls completely.
+/// Builds the application on TestServer with configuration sources the test controls.
 /// </summary>
 internal sealed class TestApp : IAsyncDisposable
 {
@@ -739,7 +745,7 @@ internal sealed class TestApp : IAsyncDisposable
         return await client.PostAsync(new Uri("/exports/orders", UriKind.Relative), content: null);
     }
 
-    /// <summary>Everything an operator would see about a failed start.</summary>
+    /// <summary>The startup exception and the log events this test captured.</summary>
     public string Diagnostics(Exception startupFailure) =>
         startupFailure + Environment.NewLine + string.Join(Environment.NewLine, Logs.Lines);
 
@@ -848,6 +854,7 @@ public sealed class ConfigurationStartupTests
             var timeoutOrigin = ConfigurationOrigin.WinningProvider(root, "PartnerExport:TimeoutSeconds");
             var apiKeyOrigin = ConfigurationOrigin.WinningProvider(root, "PartnerExport:ApiKey");
 
+            // These checks on descriptions verify the test; application code should not parse them.
             Assert.StartsWith("EnvironmentVariablesConfigurationProvider", endpointOrigin, StringComparison.Ordinal);
             Assert.Contains("appsettings.Production.json", enabledOrigin, StringComparison.Ordinal);
             Assert.Contains("'appsettings.json'", timeoutOrigin, StringComparison.Ordinal);
@@ -1009,12 +1016,13 @@ public sealed class ConfigurationStartupTests
         await using var test = TestApp.FromSettings(Settings.EnabledWith(Settings.ValidEndpoint));
         await test.App.StartAsync(Cancel);
 
-        // Simulate a configuration source changing after a successful start.
+        // Simulate a configuration source changing after a successful start by setting a value
+        // through the configuration root.
         var root = (IConfigurationRoot)test.App.Configuration;
         root["PartnerExport:Endpoint"] = "http://partner.example.com/v2/orders";
 
-        // The options monitor revalidates inside the reload notification, so the failure
-        // goes to whatever triggered the reload. The host keeps running.
+        // In this test the options monitor revalidates inside the reload notification, so the
+        // failure goes to the caller of Reload(), and the started host remains running.
         var reloadFailure = Assert.Throws<AggregateException>(root.Reload);
         var validation = Assert.IsType<OptionsValidationException>(Assert.Single(reloadFailure.InnerExceptions));
         Assert.Contains("PartnerExport:Endpoint", Assert.Single(validation.Failures), StringComparison.Ordinal);
@@ -1022,12 +1030,13 @@ public sealed class ConfigurationStartupTests
         var monitor = test.App.Services.GetRequiredService<IOptionsMonitor<PartnerExportOptions>>();
         Assert.Throws<OptionsValidationException>(() => monitor.CurrentValue);
 
-        // No request had read IOptions<T> yet, so the first one builds it from the changed
-        // configuration, validates it, and fails: the failure ValidateOnStart was added to prevent.
+        // No request had read IOptions<T>.Value yet, so the first one creates that value from the
+        // changed configuration, validates it, and fails: the failure ValidateOnStart was added to prevent.
         await Assert.ThrowsAsync<OptionsValidationException>(test.PostExportAsync);
         Assert.Empty(test.Sender.Sent);
 
-        // Fixing the value and reloading again recovers both: neither cached the failure.
+        // Fixing the value and reloading again recovers both. The reload replaces the monitor's
+        // entry; IOptions<T>.Value was never created, so its next read creates it.
         root["PartnerExport:Endpoint"] = Settings.ValidEndpoint;
         root.Reload();
 
