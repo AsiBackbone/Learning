@@ -10,6 +10,7 @@ AsiBackbone Learning articles are standalone technical arguments written for dir
 
 | If you are interested in... | Start with |
 | --- | --- |
+| An application that deploys and passes its health check but fails on the first request to a feature whose setting is missing, which configuration provider supplied the value that won, typed options with explicit enablement, conditional validation, `ValidateOnStart`, binding failures versus validation failures, settings that may safely default, reloads after startup, and validation messages that name the setting without its value, with tests that keep planted secrets out of the startup exception and captured logs | [Catch Broken ASP.NET Core Configuration Before the First Request](2026/validate-aspnet-core-configuration-before-first-request.md) |
 | An API that returns either a bare `500` or a stack trace, keeping exception messages and internal details out of error responses, a stable Problem Details contract with its own `type`, expected outcomes returned as results instead of thrown, one `IExceptionHandler` that logs once, a public trace ID that correlates with the log event, malformed requests that throw only in `Development`, status-code pages for errors without exceptions, `Development` behavior, cancellation, and responses that have already started | [Return Useful API Errors Without Leaking Exception Details](2026/useful-api-errors-without-exception-details.md) |
 | Approving MCP tools once and calling them later, tool descriptions and input schemas that change after review, `notifications/tools/list_changed`, definition fingerprints and canonicalization, call-time reapproval, host-owned argument contracts, untrusted tool output, and decision records without secrets | [You Approved an MCP Tool Yesterday. What Changed Before It Ran?](2026/mcp-tool-definition-changed-after-approval.md) |
 | Picking up a newer `dotnet new` template release in a customized application, what `--force` overwrites and leaves behind, changed template defaults, clean old and new scaffolds, `.gitattributes` and CRLF patch failures, merge versus cherry-pick versus patch, lock-file regeneration, and EF Core migrations during a refresh | [How to Update a Scaffolded .NET Application Without Overwriting Your Code](2026/updating-a-dotnet-template-without-overwriting-customizations.md) |
@@ -66,6 +67,14 @@ Once released, that URL is treated as permanent. Reorganizing tutorials, archite
 The Learning site is the canonical publication host. Cross-posted copies should point back to the Learning article when the external platform supports canonical attribution.
 
 ## 2026 Archive
+
+### [Catch Broken ASP.NET Core Configuration Before the First Request](2026/validate-aspnet-core-configuration-before-first-request.md)
+
+**Christopher D. Cavell** · **December 5, 2026**
+
+An orders API deploys, starts, and passes its health check, then fails hours later on the first request to an optional partner export whose endpoint never reached production. This beginner-to-intermediate article traces one setting through `appsettings.json`, `appsettings.Production.json`, and an environment variable that overrides both, and shows how to find which provider supplied the winning value without printing it. It binds the export to typed options with an explicit `Enabled` switch, requires the endpoint and API key only when the export is enabled, and adds `ValidateOnStart` so an unusable endpoint stops the host before it serves a request, with messages that name the setting but never its value. It separates binding failures, whose messages repeat the raw value, from validation failures, lets a cosmetic setting default, and states what startup validation does not prove: that the partner is reachable or trustworthy, or that a later reload is valid. Nineteen test cases on isolated configuration plant synthetic secrets and pin each case, including a disabled export that still fails to bind and an invalid reload that fails the first request after a successful start.
+
+Permanent URL: `https://asibackbone.github.io/Learning/articles/2026/validate-aspnet-core-configuration-before-first-request.html`
 
 ### [Return Useful API Errors Without Leaking Exception Details](2026/useful-api-errors-without-exception-details.md)
 

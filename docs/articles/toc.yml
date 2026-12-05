@@ -1,5 +1,7 @@
 - name: Articles
   href: index.md
+- name: Catch Broken ASP.NET Core Configuration Before the First Request
+  href: 2026/validate-aspnet-core-configuration-before-first-request.md
 - name: Return Useful API Errors Without Leaking Exception Details
   href: 2026/useful-api-errors-without-exception-details.md
 - name: You Approved an MCP Tool Yesterday. What Changed Before It Ran?

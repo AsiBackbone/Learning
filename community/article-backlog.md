@@ -963,7 +963,7 @@ Lead to Your Dependency Injection Lifetime Is an Ownership Decision for typed cl
 
 ## Outstanding Candidates — Basic to Intermediate
 
-All candidates 1–28 above are marked published, and candidates 29 and 30 are now published as well. The six candidates below extend the practical ASP.NET Core foundations introduced by articles 26–28. Each candidate now has a dedicated implementation issue linked below. The proposed order moves from request behavior and public errors to configuration, diagnostics, persistence, and testing.
+All candidates 1–28 above are marked published, and candidates 29, 30, and 31 are now published as well. The six candidates below extend the practical ASP.NET Core foundations introduced by articles 26–28. Each candidate now has a dedicated implementation issue linked below. The proposed order moves from request behavior and public errors to configuration, diagnostics, persistence, and testing.
 
 ### 29. Why Moving ASP.NET Core Middleware Breaks Your Endpoint
 
@@ -1027,7 +1027,8 @@ Lead to Centralized Error Handling and Problem Details for mapping choices and S
 - **Level:** Basic to intermediate
 - **Implementation issue:** [#520](https://github.com/AsiBackbone/Learning/issues/520)
 - **Publication order:** 3 of 6
-- **Candidate slug:** `validate-aspnet-core-configuration-before-first-request`
+- **Publication:** [Published December 5, 2026](../docs/articles/2026/validate-aspnet-core-configuration-before-first-request.md)
+- **Permanent slug:** `validate-aspnet-core-configuration-before-first-request`
 
 #### Reader / search problem
 
