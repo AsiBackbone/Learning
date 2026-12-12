@@ -1,6 +1,6 @@
 {
-  "template": "modern",
-  "docfxVersion": "2.81.0",
-  "upstreamRelease": "v2.81.0",
-  "localOverride": "docs/templates/layout/_master.tmpl"
+    "template":  "modern",
+    "docfxVersion":  "2.82.0",
+    "upstreamRelease":  "v2.82.0",
+    "localOverride":  "docs/templates/layout/_master.tmpl"
 }
