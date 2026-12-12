@@ -13,7 +13,7 @@ This record prepares Learning 1.10.0 as an archival documentation-and-samples sn
 ## Release Scope
 
 - **Security servicing:** the repository pins .NET SDK 10.0.405, which carries runtime 10.0.16, and the executable samples resolve `Microsoft.AspNetCore.TestHost` 10.0.16 through centrally managed exact versions and committed lock files.
-- **Maintenance:** DocFX, xUnit v3, the Visual Studio test runner, and the hardened GitHub Actions runner receive maintenance updates.
+- **Maintenance:** the release range includes DocFX, xUnit v3, Visual Studio runner, and hardened GitHub Actions runner updates merged after the 1.9.0 tag. The release-preparation change also updates the DocFX-template and sitemap validators to compile without the analyzer warnings exposed by SDK 10.0.405.
 - **Archive continuity:** current-facing entry pages advance to the completed Learning 1.9.0 archive while the 1.10.0 tag remains a post-merge publication control.
 - **Currentness evidence:** the release retains the 2026-12-06 implementation-currentness review and its selected AsiBackbone 7.0.0 and NetCoreApplicationTemplate 2.11.2 teaching boundaries.
 

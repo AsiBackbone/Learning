@@ -14,7 +14,7 @@ Learning releases are archival and citation snapshots of educational material. T
 
 ### Changed
 
-- Refreshed the pinned DocFX tool and template baseline, xUnit v3 and Visual Studio runner dependencies, and the hardened GitHub Actions runner used by release and publishing workflows.
+- Included the DocFX and template-baseline, xUnit v3, Visual Studio runner, and hardened GitHub Actions runner maintenance updates merged after the 1.9.0 tag. Updated the DocFX-template and sitemap validators to compile without the analyzer warnings exposed by SDK 10.0.405.
 - Advanced the published-archive pointer to the completed Learning 1.9.0 release while preparing the 1.10.0 archival snapshot.
 
 ## [1.9.0] - 2026-12-06

@@ -11,9 +11,8 @@ AsiBackbone Learning 1.10.0 is a security-maintenance archival snapshot. It esta
 
 ## Repository Maintenance
 
-- Refreshes DocFX and its checked template baseline.
-- Refreshes xUnit v3, the Visual Studio test runner, and their locked dependency graphs.
-- Updates the hardened GitHub Actions runner used by release and publishing workflows.
+- Carries forward the DocFX and template-baseline, xUnit v3, Visual Studio runner, and hardened GitHub Actions runner maintenance updates merged after the Learning 1.9.0 tag.
+- Updates the DocFX-template and sitemap validators to compile without the analyzer warnings exposed by SDK 10.0.405.
 - Advances the published-archive links to the completed Learning 1.9.0 release.
 - Revalidates the 13 case studies, 20 labs, and their pinned organization-source references; no current prerequisite or dependency reference remains on the prior .NET servicing level.
 
