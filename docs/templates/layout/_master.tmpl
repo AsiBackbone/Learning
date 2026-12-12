@@ -1,10 +1,10 @@
 {{!Licensed to the .NET Foundation under one or more agreements. The .NET Foundation licenses this file to you under the MIT license.}}
-{{!This file is based on the DocFX modern template v2.81.0. It is overridden because that template does not expose a head partial and because the footer needs a template-relative feed link; keep it aligned when the pinned DocFX version changes.}}
+{{!This file is based on the DocFX modern template v2.82.0. It is overridden because that template does not expose a head partial and because the footer needs a template-relative feed link; keep it aligned when the pinned DocFX version changes.}}
 {{!include(/^public/.*/)}}
 {{!include(favicon.ico)}}
 {{!include(logo.svg)}}
 <!DOCTYPE html>
-<html {{#_lang}}lang="{{_lang}}"{{/_lang}}>
+<html {{#_lang}}lang="{{_lang}}"{{/_lang}}{{#_dir}} dir="{{_dir}}"{{/_dir}}>
   <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-EqCpmPzzL1OBCKRrI480jhMLWMTYbVQgeZZftbEm4yE='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
@@ -45,7 +45,7 @@
       <link rel="icon" href="{{_rel}}{{{_appFaviconPath}}}{{^_appFaviconPath}}favicon.ico{{/_appFaviconPath}}">
       <link rel="alternate" type="application/rss+xml" title="AsiBackbone Learning" href="{{_rel}}feed.xml">
       {{#_appLogoPath}}<link rel="preload" as="image" href="{{_rel}}{{{_appLogoPath}}}">{{/_appLogoPath}}
-      <link rel="stylesheet" href="{{_rel}}public/docfx.min.css">
+      {{#_isRtl}}<link rel="stylesheet" href="{{_rel}}public/docfx.rtl.min.css">{{/_isRtl}}{{^_isRtl}}<link rel="stylesheet" href="{{_rel}}public/docfx.min.css">{{/_isRtl}}
       <link rel="stylesheet" href="{{_rel}}public/main.css">
       <meta name="docfx:navrel" content="{{_navRel}}">
       {{^_disableToc}}<meta name="docfx:tocrel" content="{{_tocRel}}">{{/_disableToc}}
@@ -60,10 +60,16 @@
       <meta name="loc:tocFilter" content="{{__global.tocFilter}}">
       <meta name="loc:nextArticle" content="{{__global.nextArticle}}">
       <meta name="loc:prevArticle" content="{{__global.prevArticle}}">
+      <meta name="loc:pagePrev" content="{{__global.pagePrev}}">
+      <meta name="loc:pageNext" content="{{__global.pageNext}}">
+      <meta name="loc:anchor" content="{{__global.anchor}}">
       <meta name="loc:themeLight" content="{{__global.themeLight}}">
       <meta name="loc:themeDark" content="{{__global.themeDark}}">
       <meta name="loc:themeAuto" content="{{__global.themeAuto}}">
       <meta name="loc:changeTheme" content="{{__global.changeTheme}}">
+      <meta name="loc:changeVersion" content="{{__global.changeVersion}}">
+      <meta name="loc:changeLocale" content="{{__global.changeLocale}}">
+      <meta name="loc:changeMoniker" content="{{__global.changeMoniker}}">
       <meta name="loc:copy" content="{{__global.copy}}">
       <meta name="loc:downloadPdf" content="{{__global.downloadPdf}}">
 
@@ -97,7 +103,7 @@
             <img id="logo" class="svg" src="{{_rel}}{{{_appLogoPath}}}{{^_appLogoPath}}logo.svg{{/_appLogoPath}}" alt="" width="50" height="50">
             {{_appName}}
           </a>
-          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="{{__global.toggleNavigation}}">
             <i class="bi bi-three-dots"></i>
           </button>
           <div class="collapse navbar-collapse" id="navpanel">
@@ -120,8 +126,8 @@
       <div class="toc-offcanvas">
         <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
           <div class="offcanvas-header">
-            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">{{__global.tocTitle}}</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="{{__global.close}}"></button>
           </div>
           <div class="offcanvas-body">
             <nav class="toc" id="toc"></nav>
@@ -135,7 +141,7 @@
           {{^_disableToc}}
           <button class="btn btn-lg border-0 d-md-none"
               type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas"
-              aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+              aria-controls="tocOffcanvas" aria-expanded="false" aria-label="{{__global.showToc}}">
             <i class="bi bi-list"></i>
           </button>
           {{/_disableToc}}
@@ -180,7 +186,7 @@
     <footer class="border-top text-secondary">
       <div class="container-xxl">
         <div class="flex-fill">
-          {{{_appFooter}}}{{^_appFooter}}<span>Part of <a href="https://asibackbone.github.io/">AsiBackbone</a> · <a href="{{_rel}}feed.xml">Subscribe via RSS</a> · Made with <a href="https://dotnet.github.io/docfx">DocFX</a></span>{{/_appFooter}}
+          {{{_appFooter}}}{{^_appFooter}}<span>Part of <a href="https://asibackbone.github.io/">AsiBackbone</a> Â· <a href="{{_rel}}feed.xml">Subscribe via RSS</a> Â· Made with <a href="https://dotnet.github.io/docfx">DocFX</a></span>{{/_appFooter}}
         </div>
       </div>
     </footer>
