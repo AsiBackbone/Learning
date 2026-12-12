@@ -19,7 +19,7 @@
 
 ## Five-Minute Preview — Watch Policy as Code Stop an Operation
 
-Want the shortest look at this .NET architecture before deciding whether to read further? With .NET SDK 10.0.400 or a later 10.0.4xx patch installed (pinned in `global.json`), clone the repository and run one command:
+Want the shortest look at this .NET architecture before deciding whether to read further? With .NET SDK 10.0.405 or a later 10.0.4xx patch installed (pinned in `global.json`), clone the repository and run one command:
 
 ```bash
 git clone https://github.com/AsiBackbone/Learning.git
@@ -37,7 +37,7 @@ Tests, troubleshooting, and the deeper explanation are optional next steps in th
 
 Prefer to see the architecture run before reading the deeper explanation? The foundational **Decision Before Execution** sample provides the shortest path from clone to observable behavior.
 
-**Prerequisite:** .NET SDK 10.0.400 or a later 10.0.4xx patch. `global.json` pins `10.0.400` with `rollForward: latestPatch`, so an earlier .NET 10 feature band such as 10.0.1xx will not resolve.
+**Prerequisite:** .NET SDK 10.0.405 or a later 10.0.4xx patch. `global.json` pins `10.0.405` with `rollForward: latestPatch`, establishing the .NET 10.0.16 servicing baseline; an earlier .NET 10 feature band such as 10.0.1xx will not resolve.
 
 Learning selects `Microsoft.Testing.Platform` in `global.json`, and every sample test project uses the aligned `xunit.v3` runner integration. The same `dotnet test` commands are used locally and in CI.
 
@@ -221,9 +221,9 @@ Anyone may submit a proposal through [AsiBackbone Organization Discussions](http
 
 ## Project Status
 
-**[Learning 1.8.0](https://github.com/AsiBackbone/Learning/releases/tag/v1.8.0) is the published archival release; the documentation site follows `main` and may include material added after that snapshot.** The [2026-12-06 implementation-currentness review](docs/getting-started/implementation-currentness-review-2026-12-06.md) deliberately retains AsiBackbone `v7.0.0` and NCAT `v2.11.2` as teaching baselines after reviewing releases `v7.5.7` and `v2.11.13`, with ReferenceApplication `v1.0.5` as current integration evidence. Those pins are not current production installation advice. Learning 1.0 / AsiBackbone 6.0 remains historical.
+**[Learning 1.9.0](https://github.com/AsiBackbone/Learning/releases/tag/v1.9.0) is the published archival release; the documentation site follows `main` and may include material added after that snapshot.** The [2026-12-06 implementation-currentness review](docs/getting-started/implementation-currentness-review-2026-12-06.md) deliberately retains AsiBackbone `v7.0.0` and NCAT `v2.11.2` as teaching baselines after reviewing releases `v7.5.7` and `v2.11.13`, with ReferenceApplication `v1.0.5` as current integration evidence. Those pins are not current production installation advice. Learning 1.0 / AsiBackbone 6.0 remains historical.
 
-The foundational tutorial, sample, test, and lab path is established. See the [AsiBackbone 7.0 Compatibility and API Boundary](docs/getting-started/asibackbone-7-api-boundary.md) for the selected implementation references, the [2026-12-06 Implementation Currentness Review](docs/getting-started/implementation-currentness-review-2026-12-06.md) for the retain decision, the [Learning 1.9.0 Release Readiness record](docs/getting-started/learning-1-9-release-readiness.md) for the current release review, and [ROADMAP.md](ROADMAP.md) for the maintained direction.
+The foundational tutorial, sample, test, and lab path is established. See the [AsiBackbone 7.0 Compatibility and API Boundary](docs/getting-started/asibackbone-7-api-boundary.md) for the selected implementation references, the [2026-12-06 Implementation Currentness Review](docs/getting-started/implementation-currentness-review-2026-12-06.md) for the retain decision, the [Learning 1.10.0 Release Readiness record](docs/getting-started/learning-1-10-release-readiness.md) for the current release review, and [ROADMAP.md](ROADMAP.md) for the maintained direction.
 
 ## Citing a Release
 

@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 return DocFxTemplateBaselineValidator.Run();
 
-static class DocFxTemplateBaselineValidator
+static partial class DocFxTemplateBaselineValidator
 {
     private const string ToolManifestRelativePath = ".config/dotnet-tools.json";
     private const string BaselineRelativePath = "docs/templates/docfx-template-baseline.json";
@@ -17,9 +17,8 @@ static class DocFxTemplateBaselineValidator
     private const string LabAuthoringTemplateRelativePath = "community/lab-acceptance-criteria-template.md";
     private const string LocalTemplateDirectoryRelativePath = "docs/templates";
 
-    private static readonly Regex TemplateVersionRegex = new(
-        @"DocFX modern template v(?<version>\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)",
-        RegexOptions.Compiled);
+    [GeneratedRegex(@"DocFX modern template v(?<version>\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)")]
+    private static partial Regex TemplateVersionRegex();
 
     public static int Run()
     {
@@ -214,10 +213,10 @@ static class DocFxTemplateBaselineValidator
     private static void ValidateTemplateComment(
         string path,
         string baselineVersion,
-        ICollection<string> errors)
+        List<string> errors)
     {
         string template = File.ReadAllText(path);
-        Match match = TemplateVersionRegex.Match(template);
+        Match match = TemplateVersionRegex().Match(template);
 
         if (!match.Success)
         {
@@ -240,7 +239,7 @@ static class DocFxTemplateBaselineValidator
 
     private static void ValidateOrganizationSearchForm(
         string path,
-        ICollection<string> errors)
+        List<string> errors)
     {
         string template = File.ReadAllText(path);
         string[] requiredContent =
@@ -269,7 +268,7 @@ static class DocFxTemplateBaselineValidator
 
     private static void ValidateLocalTemplateLayout(
         string repositoryRoot,
-        ICollection<string> errors)
+        List<string> errors)
     {
         if (!File.Exists(Path.Combine(
                 repositoryRoot,
@@ -316,7 +315,7 @@ static class DocFxTemplateBaselineValidator
     private static void ValidateDocFxConfiguration(
         string path,
         string upstreamTemplate,
-        ICollection<string> errors)
+        List<string> errors)
     {
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
 

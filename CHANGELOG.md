@@ -6,6 +6,17 @@ Learning releases are archival and citation snapshots of educational material. T
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-12
+
+### Security
+
+- Raised the repository's .NET 10 servicing baseline to runtime 10.0.16 by pinning SDK 10.0.405 in `global.json`, and updated the sample test-host dependency and locked dependency graphs to `Microsoft.AspNetCore.TestHost` 10.0.16. This incorporates Microsoft's December 2026 security servicing for repository builds and executable samples without changing their `net10.0` target framework. All 36 projects passed locked restore, a clean Release build, formatting verification, and 414 tests under the new baseline; NuGet's direct-and-transitive audit reported no known vulnerable packages.
+
+### Changed
+
+- Included the DocFX and template-baseline, xUnit v3, Visual Studio runner, and hardened GitHub Actions runner maintenance updates merged after the 1.9.0 tag. Updated the DocFX-template and sitemap validators to compile without the analyzer warnings exposed by SDK 10.0.405.
+- Advanced the published-archive pointer to the completed Learning 1.9.0 release while preparing the 1.10.0 archival snapshot.
+
 ## [1.9.0] - 2026-12-06
 
 ### Added
@@ -219,7 +230,8 @@ Learning releases are archival and citation snapshots of educational material. T
 
 - Obsolete dependency-check suppressions for packages not used by Learning.
 
-[Unreleased]: https://github.com/AsiBackbone/Learning/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/AsiBackbone/Learning/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/AsiBackbone/Learning/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/AsiBackbone/Learning/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/AsiBackbone/Learning/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/AsiBackbone/Learning/compare/v1.6.0...v1.7.0
