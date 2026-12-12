@@ -501,7 +501,8 @@ static class SitemapGenerator
                     "instead of YYYY-MM-DD.");
             }
 
-            if (expectedByLocation.TryGetValue(location, out SitemapEntry expectedEntry))
+            if (expectedByLocation.TryGetValue(location, out SitemapEntry? expectedEntry) &&
+                expectedEntry is not null)
             {
                 ValidateLastModified(location, expectedEntry.LastModified, lastModifiedNodes, errors);
             }
