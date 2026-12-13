@@ -57,27 +57,37 @@ a redirect target, validates that it is local, and does not use it as a file-sys
 Low confidence and an empty evidence field. Reviewers classified it as a scanner limitation rather than an application
 defect.
 
-That conclusion is recorded, not implied by the passing badge. The repository's
-[reviewed disposition file](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/0d7b98efab7d923fb1774094cd31b00d9502f55e/.zap/alert-suppressions.json)
-contains the evidence needed to audit the decision:
+That conclusion is recorded, not implied by the passing badge. The
+[disposition file at the run commit](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/3f88fbe806c898a1a5dae9e0b2697576881d4ae6/.zap/alert-suppressions.json)
+contains the historical rationale, scope, owner, and review condition.
 
-| Review question | Where the entry answers it |
-| --- | --- |
-| Which scanner rule is covered? | `pluginId` |
-| What request surface is covered? | Anchored `urlPattern` plus the exact `parameter` condition |
-| Why is the behavior not treated as a defect? | `rationale` |
-| Who owns reassessment? | `owner` |
-| When does the review expire? | `reviewBy` |
-| What application change requires another review? | `reviewCondition` |
-| Which scanner observations must remain true? | `confidence` and `evidenceCondition` |
+The December 12 gate matched only the rule ID and anchored URL pattern. Its rationale mentioned Low confidence and no
+reported evidence, but the file did not yet have `parameter`, `confidence`, `evidenceCondition`, or `reviewBy` fields,
+and the gate did not enforce those observations as match conditions or expire the entry automatically.
+
+[PR #801](https://github.com/AsiBackbone/NetCoreApplicationTemplate/pull/801) later strengthened the
+[current disposition schema](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/0d7b98efab7d923fb1774094cd31b00d9502f55e/.zap/alert-suppressions.json).
+Keep the historical result and the current guardrails distinct:
+
+| Review question | December 12 run | Current post-#801 entry |
+| --- | --- | --- |
+| Which scanner rule is covered? | `pluginId` | `pluginId` |
+| What request surface is covered? | Anchored `urlPattern` | Anchored `urlPattern` plus exact `parameter` |
+| Why is the behavior not treated as a defect? | `rationale` | `rationale` |
+| Who owns reassessment? | `owner` | `owner` |
+| What application change requires another review? | `reviewCondition` | `reviewCondition` |
+| When does the review expire? | Not enforced by that schema | `reviewBy` |
+| Which scanner observations must remain true? | Described in prose, not gate conditions | `confidence` and `evidenceCondition` |
 
 The scope is deliberately narrow. A disposition is not permission to ignore all rule 6 alerts, all login alerts, or
 all uses of `ReturnUrl`.
 
 ### New evidence changes the decision
 
-The suppression depends on the scanner continuing to report Low confidence and a present, empty evidence field for
-the reviewed rule, parameter, and URL scope. The gate fails closed when those facts cannot be verified.
+For the historical run, a confidence or evidence change required human reassessment under `reviewCondition`; it did
+not automatically invalidate the suppression. In the current schema, the suppression additionally depends on the
+scanner continuing to report Low confidence and a present, empty evidence field for the exact parameter. The current
+gate fails closed when those facts cannot be verified.
 
 Reassess instead of silently suppressing when, for example:
 
