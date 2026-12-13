@@ -24,7 +24,65 @@ x_question: "Which scope can you independently check?"
 
 **Request status:** Approved by the maintainer in [AsiBackbone Organization Discussion #89](https://github.com/orgs/AsiBackbone/discussions/89). This page invites review of a public repository outside the AsiBackbone organization; publishing the request in Learning does not endorse the research result or describe it as verified.
 
-RCDS-005 studies the map that separates a real square-summable sequence into its even and odd coordinates. The public record contains definitions, a bounded literature search, arguments for its proof obligations, counterexamples for the lexicographic order, a set-theoretic comparison of coordinate observations, and a deterministic finite artifact.
+**Project:** [cdcavell/RCDS on GitHub](https://github.com/cdcavell/RCDS) · [RCDS project site](https://cdcavell.github.io/RCDS/)
+
+## What RCDS-005 Is
+
+[RCDS](https://github.com/cdcavell/RCDS) is an open mathematical and computational research laboratory concerned with recursive structures, causality, differentiability, structural invariance, observational horizons, and relational time. The repository treats connections among those topics as research motivations rather than established results. RCDS-005, **Ordered Hilbert-space unfolding**, is its current bounded mathematical investigation and a gatekeeper for deciding whether this specimen informs later work.
+
+RCDS-005 asks whether separating the even and odd coordinates of a real square-summable sequence gives a smooth order isomorphism, which parts of that answer depend on the chosen norm and order, and what finite computation can and cannot test.
+
+Let
+
+$$
+\ell^2=\left\{x=(x_n)_{n\in\mathbb N}:\sum_{n=0}^{\infty}x_n^2<\infty\right\}.
+$$
+
+The unfolding map is
+
+$$
+u\colon\ell^2\longrightarrow\ell^2\times\ell^2,
+\qquad
+u(x)=\bigl((x_0,x_2,x_4,\ldots),(x_1,x_3,x_5,\ldots)\bigr).
+$$
+
+Its proposed inverse interleaves two sequences:
+
+$$
+J(y,z)_{2k}=y_k,
+\qquad
+J(y,z)_{2k+1}=z_k.
+$$
+
+The primary product norm is the Hilbert direct-sum norm
+
+$$
+\|(y,z)\|=\sqrt{\|y\|^2+\|z\|^2}.
+$$
+
+The investigation compares two order choices. Under the **coordinatewise order**, sequences are compared at every coordinate and pairs use the product order. Under the **lexicographic order**, the first differing coordinate decides the sequence comparison and the first factor is compared before the second. RCDS-005 also compares finite coordinate projections with the identity observation and with the complete family of coordinate observations. That comparison is purely set-theoretic: recovery means that one observation factors through another, without a claim of continuity, computability, numerical stability, or physical observability.
+
+## What the Fixed Record Currently Says
+
+The table below summarizes the claims recorded at the immutable review snapshot. These are review targets, not Learning-endorsed conclusions.
+
+| Obligation | Recorded outcome | Evidence status at the snapshot |
+| --- | --- | --- |
+| **P1 — square summability** | The even and odd subsequences of every $x\in\ell^2$ are again in $\ell^2$. | Argument drafted; AI-assisted maintainer review found no gap; provisional reproduction classification; no independent human check. |
+| **P2 — norm preservation** | $u$ preserves the Hilbert direct-sum norm and inner product. It is not norm preserving for the named sum or maximum product norms. | Argument drafted; classified *proved, source not located*, with no originality inferred; no independent human check. |
+| **P3 — inverse identities** | $J$ maps $\ell^2\times\ell^2$ into $\ell^2$, and both $J\circ u=\mathrm{id}$ and $u\circ J=\mathrm{id}$ are derived. | Argument drafted; classified *proved, source not located*, with no originality inferred; no independent human check. |
+| **P4 — smoothness** | Both $u$ and $J$ are recorded as bounded linear maps and Fréchet $C^\infty$; their first derivatives are the maps themselves and all higher derivatives vanish. The result persists under the three equivalent product norms considered. | Argument drafted; provisional reproduction classification; not reviewed by a person. |
+| **P5 — order** | $u$ is recorded as an order isomorphism for the coordinatewise/product orders. Explicit finite-support sequences show that it is neither order preserving nor order reflecting for the chosen lexicographic orders. | Positive argument and counterexamples drafted; positive result classified *proved, source not located*, with no originality inferred; not reviewed by a person. |
+| **P6 — observations** | Every finite prefix is strictly coarser than the identity and the full coordinate family. The identity and full family are mutually recoverable; no finite coordinate subfamily recovers the whole sequence, while the complete infinite family does. | Factorizations derived from local definitions and failures shown by counterexamples; not reviewed by a person. |
+| **P7 — prior art** | A bounded search located standard ingredients and related definitions, but did not locate P2, P3, or P5 stated for this particular map. | Search stopping point recorded. Absence from the checked sources is not evidence of novelty; cited locators have not been checked by a person. |
+
+Together, the recorded P1 to P5 outcomes would make $u$ a linear isometric smooth order isomorphism for the primary norm and coordinatewise orders, while the lexicographic counterexample shows that “order isomorphism” is not independent of the chosen order. P6 is a separate statement about information carried by coordinate observations; it does not turn the Hilbert-space construction into a claim about physical observers or measurement.
+
+The finite artifact exhaustively checks vectors in $\{-1,0,1\}^N$ for $0\le N\le6$ using exact integer comparisons. It checks finite analogues of P1 to P3, searches for the P5 lexicographic counterexamples, and checks the stated finite-observation behavior. Those runs are useful reproducibility evidence and counterexample searches, but passing them cannot establish an infinite-dimensional theorem.
+
+The authoritative details—including definitions, proofs, source notes, classifications, counterexamples, limitations, and revision history—remain in the [RCDS-005 investigation record](https://github.com/cdcavell/RCDS/blob/c8e53ee7387fb45f22d7a54c2587392ee6c02baf/docs/investigations/RCDS-005.md). The wider project context and current status are maintained in the [RCDS repository](https://github.com/cdcavell/RCDS).
+
+## Why Independent Review Is Still Needed
 
 Those materials have been drafted with AI assistance and reviewed by the maintainer who owns the repository. That work can improve the record, but it is not independent scrutiny. [RCDS issue #21](https://github.com/cdcavell/RCDS/issues/21) therefore remains open until a reviewer who did not produce the argument reports a bounded, technically informed review.
 
