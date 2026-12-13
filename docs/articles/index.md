@@ -10,6 +10,7 @@ AsiBackbone Learning articles are standalone technical arguments written for dir
 
 | If you are interested in... | Start with |
 | --- | --- |
+| A request object dumped into a log to debug one rejected request, credentials, personal data, and unbounded payloads in logs, interpolated text versus structured properties, a serialized request in one property, an allowlist chosen from the diagnostic question, logging categories and counts instead of client text, `[LoggerMessage]` event identity, a narrow log scope, querying by properties, identifiers that are still sensitive, one owner for the exception, levels, cardinality, redaction as a backstop, and `FakeLogger` tests with a planted secret | [Stop Logging Entire Request Objects to Debug One Failure](2026/stop-logging-entire-request-objects.md) |
 | An application that deploys and passes its health check but fails on the first request to a feature whose setting is missing, which configuration provider supplied the value that won, typed options with explicit enablement, conditional validation, `ValidateOnStart`, binding failures versus validation failures, settings that may safely default, reloads after startup, and validation messages that name the setting without its value, with tests that keep planted secrets out of the startup exception and captured logs | [Catch Broken ASP.NET Core Configuration Before the First Request](2026/validate-aspnet-core-configuration-before-first-request.md) |
 | An API that returns either a bare `500` or a stack trace, keeping exception messages and internal details out of error responses, a stable Problem Details contract with its own `type`, expected outcomes returned as results instead of thrown, one `IExceptionHandler` that logs once, a public trace ID that correlates with the log event, malformed requests that throw only in `Development`, status-code pages for errors without exceptions, `Development` behavior, cancellation, and responses that have already started | [Return Useful API Errors Without Leaking Exception Details](2026/useful-api-errors-without-exception-details.md) |
 | Approving MCP tools once and calling them later, tool descriptions and input schemas that change after review, `notifications/tools/list_changed`, definition fingerprints and canonicalization, call-time reapproval, host-owned argument contracts, untrusted tool output, and decision records without secrets | [You Approved an MCP Tool Yesterday. What Changed Before It Ran?](2026/mcp-tool-definition-changed-after-approval.md) |
@@ -67,6 +68,14 @@ Once released, that URL is treated as permanent. Reorganizing tutorials, archite
 The Learning site is the canonical publication host. Cross-posted copies should point back to the Learning article when the external platform supports canonical attribution.
 
 ## 2026 Archive
+
+### [Stop Logging Entire Request Objects to Debug One Failure](2026/stop-logging-entire-request-objects.md)
+
+**Christopher D. Cavell** · **December 13, 2026**
+
+Support asks why one account's exports keep being rejected, and the quickest answer is a log line that dumps the whole request. This beginner-to-intermediate article shows what that line collects: a delivery token, an email address, free-text notes, and hundreds of column names, with the event's contents decided by the request type rather than by anyone who reviewed them. It shows that serializing the request into a named property makes the event look structured without making it safe, then starts from the diagnostic question and keeps only the properties that answer it: a rejection reason, a known format or `unsupported`, a range length, and a column count, declared once with `[LoggerMessage]` and a stable template and event ID, with the account and a server-generated request ID in a narrow scope. It shows how a consumer queries the event by its properties, why identifiers and exception messages can still carry sensitive data, why the handler that owns an exception logs it once, and why redaction is a backstop. Nineteen `FakeLogger` test cases plant a synthetic credential, show it is absent from every captured record on the paths exercised, keep two deliberately unsafe versions to show the search can fail, and state what a sentinel test cannot prove.
+
+Permanent URL: `https://asibackbone.github.io/Learning/articles/2026/stop-logging-entire-request-objects.html`
 
 ### [Catch Broken ASP.NET Core Configuration Before the First Request](2026/validate-aspnet-core-configuration-before-first-request.md)
 

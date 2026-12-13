@@ -1,5 +1,7 @@
 - name: Articles
   href: index.md
+- name: Stop Logging Entire Request Objects to Debug One Failure
+  href: 2026/stop-logging-entire-request-objects.md
 - name: Catch Broken ASP.NET Core Configuration Before the First Request
   href: 2026/validate-aspnet-core-configuration-before-first-request.md
 - name: Return Useful API Errors Without Leaking Exception Details

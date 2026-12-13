@@ -1054,7 +1054,8 @@ Lead to Secure-by-Default ASP.NET Core Configuration for failure-mode selection,
 - **Level:** Basic to intermediate
 - **Implementation issue:** [#521](https://github.com/AsiBackbone/Learning/issues/521)
 - **Publication order:** 4 of 6
-- **Candidate slug:** `stop-logging-entire-request-objects`
+- **Publication:** [Published December 13, 2026](../docs/articles/2026/stop-logging-entire-request-objects.md)
+- **Permanent slug:** `stop-logging-entire-request-objects`
 
 #### Reader / search problem
 
