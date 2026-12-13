@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "account": "jackdaw-patio",
-  "cursorSha": "09357d2b47db2ecc22b58963cc54516daa91d57f",
+  "cursorSha": "864f87112f31078b54a8579f75f2d181c98770cd",
   "receipts": {
     "https://asibackbone.github.io/Learning/articles/2026/validate-ai-tool-call-before-execution.html": {
       "sourceBlobSha": "95c90751f6ee686961e8c82e83f857598838e6a6",
@@ -157,6 +157,11 @@
       "sourceBlobSha": "33ed1d86d0bf6e2645fc0cb893b13320339889bc",
       "postId": "2131952249140359603",
       "postedAtUtc": "2026-12-13T03:20:00.7565855+00:00"
+    },
+    "https://asibackbone.github.io/Learning/articles/2026/stop-logging-entire-request-objects.html": {
+      "sourceBlobSha": "30da72188e9eba9028c7a3e9a6f521a559e4ca57",
+      "postId": "2132205975935332641",
+      "postedAtUtc": "2026-12-13T20:08:13.9490224+00:00"
     }
   },
   "deferredPublications": {}
