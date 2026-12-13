@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "account": "jackdaw-patio",
-  "cursorSha": "242dbc8d27f534a6d96bd45aeb14eb9b32e09697",
+  "cursorSha": "a6bc923d563d74aa3c77e95a98b80da1616575ce",
   "receipts": {
     "https://asibackbone.github.io/Learning/articles/2026/validate-ai-tool-call-before-execution.html": {
       "sourceBlobSha": "95c90751f6ee686961e8c82e83f857598838e6a6",
