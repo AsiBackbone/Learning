@@ -22,7 +22,7 @@ x_question: "What is the strangest thing you have found in a log?"
 
 **Sample scope:** The logging APIs used here (`ILogger`, message templates, `BeginScope` through `LoggerMessage.DefineScope`, and `[LoggerMessage]`) are part of `Microsoft.Extensions.Logging` and are available in .NET 6 and later. The complete sample targets .NET 10 and captures log records with `FakeLogger` from the `Microsoft.Extensions.Diagnostics.Testing` package. The rendered JSON shown in the article comes from one provider, the console's JSON formatter, and is an illustration, not a format the tests assert; other providers store the same properties differently. The export API, its account, its request payload, and every name, address, token, and identifier in it are fictional. Authentication and authorization are omitted, and the account ID is taken from the route only to keep the sample short.
 
-**Verification:** The application code, project files, and ten test methods in the [appendix](#appendix-complete-code), one of them a three-case theory, were compiled and run on .NET 10, and all twelve test cases passed on three consecutive runs; the appendix records the [environment and command](#environment-used-for-verification). Each behavior the article attributes to a named test is pinned by that test. Statements attributed to Microsoft's documentation reflect that documentation as of December 13, 2026, and were not otherwise tested.
+**Verification:** The application code, project files, and eleven test methods in the [appendix](#appendix-complete-code), one of them a three-case theory, were compiled and run on .NET 10, and all thirteen test cases passed on three consecutive runs; the appendix records the [environment and command](#environment-used-for-verification). Each behavior the article attributes to a named test is pinned by that test. Statements attributed to Microsoft's documentation reflect that documentation as of December 13, 2026, and were not otherwise tested.
 
 **License:** Original prose is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), and original code examples are additionally offered under the [MIT License](https://opensource.org/license/mit), as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md). Third-party material, where identified, remains under its original license.
 
@@ -85,7 +85,7 @@ Instead of asking what the request contains, ask what the operator needs to deci
 
 | Decision the operator makes | Property | Bounded? |
 | --- | --- | --- |
-| Which rule rejected it, and is that rule behaving correctly? | `RejectionReason` | Yes: one of four enum values |
+| Which rule rejected it, and is that rule behaving correctly? | `RejectionReason` | Yes: one of five enum values |
 | Was the requested format one we support? | `Format` | Yes: one of three known values, or `unsupported` |
 | Was the date range the problem? | `RangeDays` | An integer |
 | Were there too many columns? | `ColumnCount` | An integer |
@@ -120,7 +120,7 @@ The endpoint computes those four values and nothing else:
 ```csharp
 string format = ExportPolicy.FormatForLogging(request.Format);
 int rangeDays = ExportPolicy.RangeDays(request);
-int columnCount = request.Columns.Count;
+int columnCount = ExportPolicy.ColumnCount(request);
 
 ExportRejectionReason? rejection = ExportPolicy.Evaluate(request);
 
@@ -130,6 +130,8 @@ if (rejection is { } reason)
     // ... return 422 Problem Details
 }
 ```
+
+`ExportPolicy.ColumnCount` returns `0` when `Columns` is null. The record declares the list as non-nullable, but that annotation is a compile-time promise: on .NET 10 with the default JSON options, a body that omits `columns` binds with `Columns` set to null. Computing a logging property must not be the thing that turns a malformed request into a `500`, so the policy treats a missing list as a rejection reason of its own, `MissingColumns`. `MissingColumnsIsARejectionNotACrash` sends such a body and asserts a `422`, one `ExportRejected` event with `ColumnCount` `0`, and no record at `Warning` or above.
 
 `RejectedExportEmitsOneEventWithTheAllowlistedProperties` asserts the result as data rather than as text: exactly one event in the export category; event ID `4101`, named `ExportRejected`, at `Information`; no exception; and structured properties that are exactly `RejectionReason`, `Format`, `RangeDays`, `ColumnCount`, and the template itself, with the expected values. Asserting the set of property names, not just their presence, means that adding a fifth property makes the test fail and forces a review.
 
@@ -259,7 +261,7 @@ The same applies to framework features. ASP.NET Core's HTTP logging middleware c
 
 ## What the Tests Prove
 
-The appendix contains ten test methods, one of them a theory with three cases. Each starts a real `WebApplication` on `TestServer` in the `Production` environment, removes the default logging providers, and captures every record with `FakeLogger`, including its formatted message, structured properties, attached exception, and active scopes. Every test request carries the same planted values: a synthetic delivery token, a fictional email address, free-text notes, and column names with a common prefix.
+The appendix contains eleven test methods, one of them a theory with three cases. Each starts a real `WebApplication` on `TestServer` in the `Production` environment, removes the default logging providers, and captures every record with `FakeLogger`, including its formatted message, structured properties, attached exception, and active scopes. Every test request carries the same planted values: a synthetic delivery token, a fictional email address, free-text notes, and column names with a common prefix.
 
 | Claim | Test |
 | --- | --- |
@@ -267,6 +269,7 @@ The appendix contains ten test methods, one of them a theory with three cases. E
 | The serialized dump makes `RejectionReason` queryable, but its `Request` property holds the token, email, notes, and the 400th column name, and is more than 5,000 characters | `SerializedPropertyIsQueryableButCarriesEverything` |
 | The repaired path emits one event, `4101` `ExportRejected` at `Information`, with exactly the allowlisted properties, the stable template, and the expected values | `RejectedExportEmitsOneEventWithTheAllowlistedProperties` |
 | For three rejection reasons, including a format that contains the token, no planted value appears in any captured record of any category: messages, properties, exceptions, or scopes | `RejectedExportKeepsPlantedValuesOutOfEveryCapturedRecord` |
+| A body without `columns` is rejected with `422` and `MissingColumns`, logged once at `Information` with `ColumnCount` `0`, instead of failing while the logging properties are computed | `MissingColumnsIsARejectionNotACrash` |
 | An unknown format is logged as `unsupported`, not as the client's text | `UnknownFormatIsLoggedAsACategoryNotAsTheClientsText` |
 | The scope carries the account and the request ID the response returned, the scope values are not duplicated into the event, and the framework's request event records the path with the account ID | `ScopeCarriesTheRepeatedContextAndMatchesTheResponse` |
 | Filtering captured records by event name and grouping by `RejectionReason` gives the expected counts | `ConsumersQueryTheEventByItsProperties` |
@@ -320,7 +323,7 @@ The sample has two projects: an ASP.NET Core application library and a test proj
 - xUnit v3 4.0.4, `Microsoft.AspNetCore.TestHost` 10.0.16, `Microsoft.Extensions.Diagnostics.Testing` 10.11.1, `Microsoft.NET.Test.Sdk` 18.12.0, and `xunit.runner.visualstudio` 4.0.2, each resolved at the pinned version. The command used Microsoft.Testing.Platform, which `global.json` selects for `dotnet test` on the .NET 10 SDK; the two VSTest packages remain for Visual Studio Test Explorer compatibility.
 - `global.json` permits any .NET 10 SDK from feature band 10.0.100 onward rather than requiring the SDK used for the recorded run.
 - Warnings treated as errors, with the `latest-recommended` .NET analyzers; both projects built without warnings.
-- The command `dotnet test --project Tests/ExportApi.Tests.csproj`, run from the folder that contains `global.json`, built both projects and reported 12 passing test cases (ten test methods, one of them a three-case theory), with the same result on three consecutive runs.
+- The command `dotnet test --project Tests/ExportApi.Tests.csproj`, run from the folder that contains `global.json`, built both projects and reported 13 passing test cases (eleven test methods, one of them a three-case theory), with the same result on three consecutive runs.
 - The JSON rendering shown in the article was produced separately with `AddJsonConsole` and `IncludeScopes` from the same `ExportLog` methods; it is not part of the test projects.
 
 ### Project files
@@ -455,6 +458,7 @@ public sealed class ExportSchedulerUnavailableException : Exception
 public enum ExportRejectionReason
 {
     UnsupportedFormat,
+    MissingColumns,
     InvalidRange,
     RangeTooLong,
     TooManyColumns,
@@ -476,6 +480,10 @@ public static class ExportPolicy
     public static int RangeDays(ExportRequest request) =>
         request.To.DayNumber - request.From.DayNumber + 1;
 
+    // The type says Columns is never null, but a JSON body can omit it or send null.
+    public static int ColumnCount(ExportRequest request) =>
+        request.Columns?.Count ?? 0;
+
     public static ExportRejectionReason? Evaluate(ExportRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -483,6 +491,13 @@ public static class ExportPolicy
         if (FormatForLogging(request.Format) == "unsupported")
         {
             return ExportRejectionReason.UnsupportedFormat;
+        }
+
+        int columnCount = ColumnCount(request);
+
+        if (columnCount == 0)
+        {
+            return ExportRejectionReason.MissingColumns;
         }
 
         int rangeDays = RangeDays(request);
@@ -497,7 +512,7 @@ public static class ExportPolicy
             return ExportRejectionReason.RangeTooLong;
         }
 
-        if (request.Columns.Count > MaxColumns)
+        if (columnCount > MaxColumns)
         {
             return ExportRejectionReason.TooManyColumns;
         }
@@ -566,7 +581,7 @@ public static class ExportEndpoints
                 // The allowlist: chosen from the question "why was this export rejected?"
                 string format = ExportPolicy.FormatForLogging(request.Format);
                 int rangeDays = ExportPolicy.RangeDays(request);
-                int columnCount = request.Columns.Count;
+                int columnCount = ExportPolicy.ColumnCount(request);
 
                 ExportRejectionReason? rejection = ExportPolicy.Evaluate(request);
 
@@ -977,6 +992,30 @@ public sealed class ExportLoggingTests
         {
             Assert.DoesNotContain(planted, captured, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public async Task MissingColumnsIsARejectionNotACrash()
+    {
+        await using TestApp app = await TestApp.StartAsync();
+
+        // Nullable annotations are not enforced by default when the body is deserialized,
+        // so a body without "columns" binds with Columns == null.
+        using var body = new StringContent(
+            $$"""{"format":"xlsx","from":"2026-01-01","to":"2026-01-30","deliveryToken":"{{Planted.DeliveryToken}}"}""",
+            System.Text.Encoding.UTF8,
+            "application/json");
+        using HttpResponseMessage response = await app.Client.PostAsync(
+            "/accounts/1042/exports",
+            body,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        FakeLogRecord record = Assert.Single(app.Events());
+        Assert.Equal("MissingColumns", record.GetStructuredStateValue("RejectionReason"));
+        Assert.Equal("0", record.GetStructuredStateValue("ColumnCount"));
+        Assert.DoesNotContain(app.Logs.GetSnapshot(), r => r.Level >= LogLevel.Warning);
+        Assert.DoesNotContain(Planted.DeliveryToken, CapturedText.OfAll(app.Logs.GetSnapshot()), StringComparison.Ordinal);
     }
 
     [Fact]
