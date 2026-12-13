@@ -30,6 +30,8 @@ Run the [Replay Protection and Bounded-Use Authority sample](https://github.com/
 
 [Software Supply-Chain Integrity for .NET Repositories](software-supply-chain-integrity-for-dotnet-repositories.md) extends those trust questions into the process that creates and publishes software. It uses current Learning, AsiBackbone, and NetCoreApplicationTemplate repository practices as selective specimens for workflow permissions, SHA-pinned actions, dependency management, locked restore, package validation, SBOMs, attestations, publication authority, and precise provenance claims.
 
+[Interpreting Passing ZAP Gates with Reviewed Suppressions](interpreting-passing-zap-gates-with-reviewed-suppressions.md) is a short CI-security worked example. It shows why a ZAP gate may pass with one reviewed High suppression, converts alert types into detected, suppressed, and unsuppressed instance counts, explains the independent scope and scanner-canary prerequisites, and states the limits of the resulting evidence.
+
 [Threat Modeling as Architecture Reasoning](threat-modeling-as-architecture-reasoning.md) is the synthesis tutorial for the section. It starts from system and authority flows, then teaches learners to identify assets, trust changes, abuse paths, unprotected assumptions, mitigations, verification invariants, and residual risk without confusing the exercise with a penetration test, scanner, checklist, or security certification.
 
 ## Security Themes
@@ -55,6 +57,7 @@ Current and future material may examine:
 - Degraded-mode operation
 - [Software supply-chain integrity for .NET repositories](software-supply-chain-integrity-for-dotnet-repositories.md)
 - [Repository-host security controls](repository-host-security-controls.md)
+- [Interpreting passing ZAP gates with reviewed suppressions](interpreting-passing-zap-gates-with-reviewed-suppressions.md)
 - [Threat modeling as architecture reasoning](threat-modeling-as-architecture-reasoning.md)
 - AI tool-execution risks
 
