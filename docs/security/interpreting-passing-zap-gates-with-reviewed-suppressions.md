@@ -84,10 +84,12 @@ all uses of `ReturnUrl`.
 
 ### New evidence changes the decision
 
-For the historical run, a confidence or evidence change required human reassessment under `reviewCondition`; it did
-not automatically invalidate the suppression. In the current schema, the suppression additionally depends on the
-scanner continuing to report Low confidence and a present, empty evidence field for the exact parameter. The current
-gate fails closed when those facts cannot be verified.
+For the historical run, `reviewCondition` named changes to the application's `ReturnUrl` handling; it did not encode
+confidence or evidence changes as review triggers, and the gate did not automatically invalidate the suppression when
+those scanner observations changed. A reviewer should still treat changed scanner output as new evidence requiring
+fresh triage, but that is current review practice rather than a condition the December 12 entry enforced. In the
+current schema, the suppression additionally depends on the scanner continuing to report Low confidence and a present,
+empty evidence field for the exact parameter. The current gate fails closed when those facts cannot be verified.
 
 Reassess instead of silently suppressing when, for example:
 
