@@ -20,9 +20,9 @@ x_question: "What is the strangest thing you have found in a log?"
 
 **Prerequisites:** Comfortable reading basic C# and ASP.NET Core minimal API code, and calling `ILogger`. Message templates, structured properties, event IDs, log scopes, the `[LoggerMessage]` source generator, and capturing log records in a test with `FakeLogger` are introduced in the article. No AsiBackbone package or prior Learning material is required.
 
-**Sample scope:** The logging APIs used here (`ILogger`, message templates, `BeginScope` through `LoggerMessage.DefineScope`, and `[LoggerMessage]`) are part of `Microsoft.Extensions.Logging` and are available in .NET 6 and later; `[LoggerMessage]`, introduced in .NET 6, is the newest of them. The complete sample as printed targets .NET 10, uses newer C# features such as collection expressions, and captures log records with `FakeLogger` from the `Microsoft.Extensions.Diagnostics.Testing` package. The rendered JSON shown in the article comes from one provider, the console's JSON formatter, and is an illustration, not a format the tests assert; other providers store the same properties differently. The export API, its account, its request payload, and every name, address, token, and identifier in it are fictional. Authentication and authorization are omitted, and the account ID is taken from the route only to keep the sample short. Input validation is limited to what the logging example needs: an omitted, null, or empty column list is rejected, and a missing format is logged as `unsupported`, but other required fields and extreme dates are not validated.
+**Sample scope:** The logging APIs used here (`ILogger`, message templates, `BeginScope` through `LoggerMessage.DefineScope`, and `[LoggerMessage]`) are part of `Microsoft.Extensions.Logging` and are available in .NET 6 and later; `[LoggerMessage]`, introduced in .NET 6, is the newest of them. The complete sample as printed targets .NET 10, uses newer C# features such as collection expressions, and captures log records with `FakeLogger` from the `Microsoft.Extensions.Diagnostics.Testing` package. The rendered JSON shown in the article comes from one provider, the console's JSON formatter, and is an illustration, not a format the tests assert; other providers store the same properties differently. The export API, its account, its request payload, and every name, address, token, and identifier in it are fictional. Authentication and authorization are omitted, and the account ID is taken from the route only to keep the sample short. Input validation is limited to what the logging example needs: an omitted, null, or empty column list is rejected, and a missing format is logged as `unsupported`, but other required fields and the dates' bounds are not validated.
 
-**Verification:** The application code, project files, and eleven test methods in the [appendix](#appendix-complete-code), three of them theories, were compiled and run on .NET 10 on December 13, 2026, and all seventeen test cases passed on three consecutive runs; the appendix records the [environment and command](#environment-used-for-verification). Each behavior the article attributes to a named test is pinned by that test. Statements attributed to Microsoft's documentation reflect that documentation as of December 13, 2026, and were not otherwise tested.
+**Verification:** The application code, project files, and eleven test methods in the [appendix](#appendix-complete-code), three of them theories, were compiled and run on .NET 10 on December 13, 2026, and all nineteen test cases passed on three consecutive runs; the appendix records the [environment and command](#environment-used-for-verification). Each behavior the article attributes to a named test is pinned by that test. Statements attributed to Microsoft's documentation reflect that documentation as of December 13, 2026, and were not otherwise tested.
 
 **License:** Original prose is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), and original code examples are additionally offered under the [MIT License](https://opensource.org/license/mit), as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md). Third-party material, where identified, remains under its original license.
 
@@ -40,7 +40,7 @@ So a developer adds one line where the request is rejected, to see everything th
 logger.LogWarning($"Export rejected for account {accountId}: {reason}. Request: {request}");
 ```
 
-`request` is a C# record, and its compiler-generated `ToString()` prints the names and values of the properties shown here. (In general, a record's generated `ToString()` prints its public properties and fields unless the record customizes it.) The next rejected export produces this message. The payload is fictional, and the token is a synthetic sentinel planted for the tests:
+`request` is a C# record, and its compiler-generated `ToString()` prints the names and values of the properties shown here. The next rejected export produces this message. The payload is fictional, and the token is a synthetic sentinel planted for the tests:
 
 ```text
 Export rejected for account 1042: TooManyColumns. Request: ExportRequest { Format = xlsx,
@@ -87,13 +87,13 @@ Instead of asking what the request contains, ask what the operator needs to deci
 | --- | --- | --- |
 | Which rule rejected it, and is that rule behaving correctly? | `RejectionReason` | Small; a fixed set of five values |
 | Was the requested format one we support? | `Format` | Small; a fixed set of four logged values (three formats or `unsupported`) |
-| Was the date range the problem? | `RangeDays` | A small integer with no application-defined cap; extreme dates give many distinct values |
+| Was the date range the problem? | `RangeDays` | A small integer with no application-defined cap; widely separated dates can give many distinct values |
 | Were there too many columns? | `ColumnCount` | A small integer with no application-defined cap; distinct values grow with input |
 | Which account, and which attempt, is this? | `AccountId`, `ExportRequestId` (in a scope) | Small representations; high-cardinality identifiers |
 
 Nothing in the table needs the token, the email, the notes, or the column names. The column *count* answers the question that the column *list* was being used for.
 
-This is an **allowlist**: the event contains the properties named here and nothing else, and a new field on the request type changes nothing until someone decides it should. The opposite approach, logging everything and removing known-sensitive fields, is a denylist; it fails open, because the field nobody thought of is logged by default.
+This is an **allowlist**: the application explicitly selects the properties named here rather than logging the request object, and adding a field to the request type does not add it to the event's application properties until someone decides it should. The opposite approach, logging everything and removing known-sensitive fields, is a denylist; it fails open, because the field nobody thought of is logged by default.
 
 ## The Repaired Event
 
@@ -115,7 +115,7 @@ public static partial void ExportRejected(
 
 The method's parameters are the event's allowlist of application properties, and its signature is the first place a reviewer looks to see which application properties this event method accepts. (The captured record also carries the template and active scopes, and a log record can additionally carry an attached exception or provider-added metadata; those are covered below.) There is no parameter of type `ExportRequest`, so the request cannot be passed in directly, and adding a property means changing a signature that code review will see. The signature constrains the event's shape, not the safety of its values: someone could still pass serialized request data through the existing `format` parameter, so each parameter must still be given an approved value.
 
-For the event, the endpoint computes three values, and the policy supplies the fourth, the rejection reason:
+For the event, the endpoint computes three of the allowlisted values, and the policy supplies the fourth, the rejection reason:
 
 ```csharp
 string format = ExportPolicy.FormatForLogging(request.Format);
@@ -131,7 +131,7 @@ if (rejection is { } reason)
 }
 ```
 
-`ExportPolicy.ColumnCount` returns `0` when `Columns` is null. The record declares the list as non-nullable, but that annotation is a compile-time promise: by default, `System.Text.Json` does not enforce nullable annotations, and a missing property is simply left at its default, so a body that omits `columns` or sends `null` binds with `Columns` set to null on .NET 10. Computing a logging property must not be the thing that turns a malformed request into a `500`, so the policy treats an omitted, null, or empty list as one rejection reason, `ColumnsRequired`: no columns were requested. `NoColumnsIsARejectionNotACrash` sends all three bodies and asserts a `422` whose `reason` is `ColumnsRequired`, and one `ExportRejected` event, ID `4101`, at `Information`, with `ColumnCount` `0` and no exception. The policy checks its rules in a fixed order (format, columns, range validity, range length, column count) and reports the first that fails, so a request with several problems logs only one reason.
+`ExportPolicy.ColumnCount` returns `0` when `Columns` is null. The record declares the list as non-nullable, but that annotation is a compile-time promise, and with the sample's default JSON settings on .NET 10 two separate behaviors let null through. An omitted `columns` property is accepted because `System.Text.Json` treats constructor parameters as optional unless `RespectRequiredConstructorParameters` is enabled, so the parameter gets its default, null. An explicit `null` is accepted because nullable annotations are not enforced unless `RespectNullableAnnotations` is enabled. An application that enables either option rejects the corresponding body during deserialization, before the endpoint runs. Computing a logging property must not be the thing that turns a malformed request into a `500`, so the policy treats an omitted, null, or empty list as one rejection reason, `ColumnsRequired`: no columns were requested. `NoColumnsIsARejectionNotACrash` sends all three bodies and asserts a `422` whose `reason` is `ColumnsRequired`, and one `ExportRejected` event, ID `4101`, at `Information`, with `ColumnCount` `0` and no exception. The policy checks its rules in a fixed order (format, columns, range validity, range length, column count) and reports the first that fails, so a request with several problems logs only one reason; `FormatIsLoggedAsTheApplicationsValueNotTheClientsText` includes a request with an unsupported format and no columns, which is rejected as `UnsupportedFormat`.
 
 `RejectedExportEmitsOneEventWithTheAllowlistedProperties` asserts the result as data rather than as text: exactly one event in the export category; event ID `4101`, named `ExportRejected`, at `Information`; no exception; and structured properties that are exactly `RejectionReason`, `Format`, `RangeDays`, `ColumnCount`, and the template itself, with the expected values. Asserting the set of property names, not just their presence, means that adding a fifth property makes the test fail and forces a review.
 
@@ -148,9 +148,9 @@ public static string FormatForLogging(string? format) =>
     ?? "unsupported";
 ```
 
-`FormatIsLoggedAsTheApplicationsValueNotTheClientsText` sends `xlsx; token=SYNTHETIC-delivery-token-0000` as the format and asserts that the event records `unsupported`; it also sends `XLSX` and asserts that the logged value is the application's `xlsx`, not the client's string. The rejection reason already says that the format was the problem, and this event does not need the exact invalid text. If a separate diagnostic workflow genuinely needs it, capture it through a deliberately controlled mechanism rather than routine operational logs.
+`FormatIsLoggedAsTheApplicationsValueNotTheClientsText` sends `xlsx; token=SYNTHETIC-delivery-token-0000`, a null format, and `pdf` as the format and asserts that each event records `unsupported`; it also sends `XLSX` with too many columns, so that a supported format still produces a rejection event, and asserts that the logged value is the application's `xlsx`, not the client's string. When the rejection reason is `UnsupportedFormat`, it already identifies the format as the problem, and this event does not need the exact invalid text. If a separate diagnostic workflow genuinely needs it, capture it through a deliberately controlled mechanism rather than routine operational logs.
 
-The same reasoning applies to every client-supplied string: log the category you derived from it, a length, or a count, rather than the string. Replacing client text with an application-defined value also removes an opening for log injection, where line breaks or delimiters in untrusted text make a log misleading. Parameterized logging alone does not prevent that. When raw text must be kept, validate it and bound its length, and make sure the formatter or sink you use actually encodes control characters and delimiters; the [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) recommends sanitizing such characters and encoding data for the output format.
+The same reasoning applies to every client-supplied string: log the category you derived from it, a length, or a count, rather than the string. Replacing this client-controlled text with an application-defined value also closes one log-injection opening in this event, where line breaks or delimiters in untrusted text make a log misleading. Parameterized logging alone does not prevent that. When raw text must be kept, validate it and bound its length, and make sure the formatter or sink you use actually encodes control characters and delimiters (a JSON formatter escapes them inside string values; check what a plain-text provider does); the [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) recommends sanitizing such characters and encoding data for the output format.
 
 ### A stable template and an event identity
 
@@ -174,7 +174,7 @@ string exportRequestId = Guid.NewGuid().ToString("N");
 using IDisposable? scope = ExportLog.BeginExportScope(logger, exportRequestId, accountId);
 ```
 
-The scope holds two values, not the request. `ExportRequestId` is generated by the server for each attempt and returned to the client in the response, so support can ask the customer for it; the client cannot choose it. In the tested configuration, the framework already contributes scopes of its own. Inspecting the captured records showed ASP.NET Core's hosting scope with `RequestId` and `RequestPath`, and the logger factory's activity scope with `TraceId`, `SpanId`, and `ParentId`, which the default `ActivityTrackingOptions` enable; the test pins `RequestId` and `TraceId`. Which values appear depends on the host's logging configuration and the provider. The application's scope adds only what the framework cannot know.
+The application-defined scope holds two values, not the request. `ExportRequestId` is generated by the server for each attempt and returned to the client in the response, so support can ask the customer for it; the client cannot choose it. In the tested configuration, the framework already contributes scopes of its own. Inspecting the captured records showed ASP.NET Core's hosting scope with `RequestId` and `RequestPath`, and the logger factory's activity scope with `TraceId`, `SpanId`, and `ParentId`, which `WebApplication.CreateBuilder`'s default host configuration enables through `ActivityTrackingOptions` (a `LoggerFactory` created without that configuration tracks none); the test pins `RequestId` and `TraceId`. Which values appear depends on the host's logging configuration and the provider. The application's scope adds only the business context this operation needs and the framework cannot supply.
 
 A returned identifier is itself part of the API's design. It should be opaque, carry no embedded information, and never by itself grant access to status or diagnostic data.
 
@@ -226,7 +226,7 @@ The exact syntax and field paths depend on your log store. `ConsumersQueryTheEve
 The allowlist removed the token, the email, and the notes, but it did not make the remaining values harmless, and nothing about the structured form decides that.
 
 - **Identifiers can be personal data.** An account ID belonging to a sole trader, or a customer or order number that staff can resolve through another system, may identify a person in that operational context. Log the identifier when a decision needs it, as this event does, and treat logs that contain it accordingly.
-- **Identifiers travel further than your event.** The sample takes the account ID from the URL, and ASP.NET Core's own request events record the path. `ScopeCarriesTheRepeatedContextAndMatchesTheResponse` also asserts that ASP.NET Core's own request events carry `Path = /accounts/1042/exports`. Values in a path or query string can appear in framework-generated request logs whatever the application's own events say; which values are recorded depends on the framework event, the logging configuration, and the provider. Keep credentials and sensitive personal data out of URLs, and check what your pipeline actually collects. (In a real application the account would come from the authenticated user, not the route.)
+- **Identifiers travel further than your event.** The sample takes the account ID from the URL, and ASP.NET Core's own request events record the path. `ScopeCarriesTheRepeatedContextAndMatchesTheResponse` also asserts that ASP.NET Core's own request events carry `Path = /accounts/1042/exports`. Values in a path or query string can appear in framework-generated request logs whatever the application's own events say; which values are recorded depends on the framework event, the logging configuration, and the provider. Keep credentials and sensitive personal data out of URLs, and check what your pipeline actually collects. (In a real application, the account must be resolved or authorized against the accounts the authenticated caller may use; a route-supplied identifier does not by itself establish authorization.)
 - **Correlation is not proof.** The `ExportRequestId` and the trace ID let an operator find related records. They do not establish who made the request, whether it was authorized, or that the log is complete. [A Correlation ID Is Not a Distributed Audit Trail](correlation-id-is-not-distributed-audit-trail.md) explains what such identifiers can and cannot support.
 
 ## Four Decisions That Keep Logging Deliberate
@@ -254,7 +254,7 @@ The exception, however, is not part of the allowlist. Its message and any inner 
 
 ### Size and cardinality
 
-Size and cardinality are separate concerns. Every event property here is a small scalar, so the event's size does not grow with the client's text or list: it logs the column count, not the columns. Cardinality, the number of distinct values a log store has to index, differs by property. `RejectionReason` (five values) and `Format` (three values plus `unsupported`) are low-cardinality. `RangeDays` and `ColumnCount` are small integers but are not capped, so extreme input still produces many distinct values. Keeping the exact numbers is a deliberate tradeoff: they answer questions such as how far over the limit clients go, which the earlier query uses. If indexing cost matters more than that precision, log a bucket instead (for example, `51-100` or `over 500` columns) and accept that the exact value is gone. The account and request identifiers in the scope are high-cardinality by nature; they are there because the question needs them, which is a deliberate choice, not a default. An attached exception or provider-added context can still make a record larger. Column names, free text, and serialized objects vary in size with the client's input and can be high-cardinality as well.
+Size and cardinality are separate concerns. Every diagnostic property the application chose for the event is a scalar with a bounded representation size, so the event's size does not grow with the client's text or list: it logs the column count, not the columns. Cardinality, the number of distinct values a property takes across records, differs by property, and high-cardinality properties can raise indexing and storage costs, depending on the log store and its configuration. `RejectionReason` (five values) and `Format` (three values plus `unsupported`) are low-cardinality. `RangeDays` and `ColumnCount` are integers but are not capped or bucketed, so widely varying input can produce many distinct values. Keeping the exact numbers is a deliberate tradeoff: they answer questions such as how far over the limit clients go, which the earlier query uses. If indexing cost matters more than that precision, log a bucket instead (for example, `51-100` or `over 500` columns) and accept that the exact value is gone. The account and request identifiers in the scope are high-cardinality by nature; they are there because the question needs them, which is a deliberate choice, not a default. An attached exception or provider-added context can still make a record larger. Column names, free text, and serialized objects vary in size with the client's input and can be high-cardinality as well.
 
 ### Redaction is a backstop
 
@@ -262,9 +262,9 @@ Size and cardinality are separate concerns. Every event property here is a small
 
 The same applies to framework features. ASP.NET Core's HTTP logging middleware can log request bodies when it is added and configured to do so. Microsoft's documentation warns that it can log personally identifiable information and reduce performance. Configuring it to capture request bodies for an endpoint like this one can recreate the same collection problem in infrastructure.
 
-## What the Tests Prove
+## What the Tests Show
 
-The appendix contains eleven test methods, three of them theories, for seventeen cases. Each starts a real `WebApplication` on `TestServer` in the `Production` environment, removes the default logging providers, and captures the records delivered to `FakeLogger` under the test host's logging configuration, including each record's formatted message, structured properties, attached exception, and active scopes. Requests built by the shared `Requests.Export` factory carry the same planted values: a synthetic delivery token, a fictional email address, free-text notes, and column names with a distinctive synthetic prefix. `NoColumnsIsARejectionNotACrash` builds its bodies by hand with only the token planted, and searches only for the token. `FakeLogger` captures scopes without any `IncludeScopes` setting, so a passing scope test says nothing about whether your production provider writes them.
+The appendix contains eleven test methods, three of them theories, for nineteen cases. Each starts a real `WebApplication` on `TestServer` in the `Production` environment, removes the default logging providers, and captures the records delivered to `FakeLogger` under the test host's logging configuration, including each record's formatted message, structured properties, attached exception, and active scopes. Requests built by the shared `Requests.Export` factory carry the same planted values: a synthetic delivery token, a fictional email address, free-text notes, and column names with a distinctive synthetic prefix. `NoColumnsIsARejectionNotACrash` builds its bodies by hand with only the token planted, and searches only for the token. `FakeLogger` captures scopes without any `IncludeScopes` setting, so a passing scope test says nothing about whether your production provider writes them.
 
 | Claim | Test |
 | --- | --- |
@@ -273,7 +273,7 @@ The appendix contains eleven test methods, three of them theories, for seventeen
 | The repaired path emits one event, `4101` `ExportRejected` at `Information`, with exactly the allowlisted properties, the stable template, and the expected values | `RejectedExportEmitsOneEventWithTheAllowlistedProperties` |
 | For four rejection cases (`TooManyColumns`, `RangeTooLong`, `InvalidRange`, and `UnsupportedFormat` with a format that contains the token), no planted value appears in any captured record of any category: messages, properties, exceptions, or scopes | `RejectedExportKeepsPlantedValuesOutOfEveryCapturedRecord` |
 | A body whose `columns` is omitted, `null`, or empty returns `422` with `reason` `ColumnsRequired` and logs one `ExportRejected` event at `Information` with `ColumnCount` `0`, instead of failing while the logging properties are computed | `NoColumnsIsARejectionNotACrash` |
-| `XLSX` is logged as the application's `xlsx`, and a format containing the token is logged as `unsupported`, never as the client's text | `FormatIsLoggedAsTheApplicationsValueNotTheClientsText` |
+| `XLSX` is logged as the application's `xlsx`; a format containing the token, a null format, and `pdf` are logged as `unsupported`, never as the client's text; and a request with an unsupported format and no columns is rejected as `UnsupportedFormat`, the first failing rule | `FormatIsLoggedAsTheApplicationsValueNotTheClientsText` |
 | The scope carries the account and the request ID the response returned, neither scope value is duplicated into the event, the framework's `RequestId` and `TraceId` scopes are present, and the framework's request events record the path with the account ID | `ScopeCarriesTheRepeatedContextAndMatchesTheResponse` |
 | Filtering captured records by event name and grouping by `RejectionReason` gives the expected counts | `ConsumersQueryTheEventByItsProperties` |
 | A scheduler failure produces exactly one record at `Warning` or above: event `4102` `ExportSchedulingFailed` at `Error`, with the exception attached, exactly the allowlisted properties, the stable template, and the expected values; no planted value appears anywhere | `SchedulerFailureIsLoggedOnceByTheHandlerThatOwnsIt` |
@@ -304,7 +304,8 @@ The scope here carries a request ID and ASP.NET Core adds a trace ID. [A Correla
 - [Compile-time logging source generation](https://learn.microsoft.com/en-us/dotnet/core/extensions/logger-message-generator), in the .NET documentation, explains `[LoggerMessage]`, its name-based placeholder matching, and how it treats an `Exception` parameter.
 - [Data redaction in .NET](https://learn.microsoft.com/en-us/dotnet/core/extensions/data-redaction), in the .NET documentation, describes classification-based redaction for logging and recommends reviewing log output.
 - [HTTP logging in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/http-logging), in the ASP.NET Core documentation, describes the middleware's fields and its warnings about personally identifiable information and performance.
-- [Respect nullable annotations](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/nullable-annotations), in the .NET documentation, explains that `System.Text.Json` leaves nullable annotations unenforced unless you opt in, and that a missing property is left at its default.
+- [Respect nullable annotations](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/nullable-annotations), in the .NET documentation, explains that `System.Text.Json` leaves nullable annotations unenforced unless you opt in, so an explicit JSON `null` can bind to a non-nullable property.
+- [Require properties for deserialization](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/required-properties), in the .NET documentation, explains required properties and the `RespectRequiredConstructorParameters` option, without which an omitted constructor parameter gets its default value.
 - [Records](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/record), in the C# language reference, describes the compiler-generated `ToString()` and how to customize it.
 - [Logging in .NET and ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/logging), in the ASP.NET Core documentation, describes the activity scope that `ActivityTrackingOptions` adds to log records.
 - The [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) gives independent guidance on data to exclude from logs and on preventing log injection.
@@ -330,7 +331,7 @@ The sample has two projects: an ASP.NET Core application library and a test proj
 - xUnit v3 4.0.4, `Microsoft.AspNetCore.TestHost` 10.0.16, `Microsoft.Extensions.Diagnostics.Testing` 10.11.1, `Microsoft.NET.Test.Sdk` 18.12.0, and `xunit.runner.visualstudio` 4.0.2, each resolved at the pinned version. `Microsoft.Extensions.Diagnostics.Testing` ships from the .NET extensions repository with its own version numbers, so 10.11.1 is not expected to match the runtime's patch number. The command used Microsoft.Testing.Platform, which `global.json` selects for `dotnet test` on the .NET 10 SDK; the two VSTest packages remain for Visual Studio Test Explorer compatibility.
 - `global.json` permits any .NET 10 SDK from feature band 10.0.100 onward rather than requiring the SDK used for the recorded run.
 - Warnings treated as errors, with the `latest-recommended` .NET analyzers; both projects built without warnings.
-- The command `dotnet test --project Tests/ExportApi.Tests.csproj`, run from the folder that contains `global.json`, built both projects and reported 17 passing test cases (eleven test methods, three of them theories), with the same result on three consecutive runs on December 13, 2026.
+- The command `dotnet test --project Tests/ExportApi.Tests.csproj`, run from the folder that contains `global.json`, built both projects and reported 19 passing test cases (eleven test methods, three of them theories), with the same result on three consecutive runs on December 13, 2026.
 - The JSON rendering shown in the article was produced separately with `AddJsonConsole` and `IncludeScopes` from the same `ExportLog` methods, outside a hosted request; it is not part of the test projects.
 - The sample depends on the packages listed in its project files. They are not part of this article's original code and remain under their own licenses.
 
@@ -347,7 +348,7 @@ Tests/BrokenExportEndpoints.cs
 Tests/ExportLoggingTests.cs
 ```
 
-The application project is a library here because the tests start it themselves. In a real application, `Program.cs` would register `AddProblemDetails()` and a real `IExportScheduler`, add authentication and authorization, take the account from the authenticated user rather than the route, and call `MapExports()`.
+The application project is a library here because the tests start it themselves. In a real application, `Program.cs` would register `AddProblemDetails()` and a real `IExportScheduler`, add authentication and authorization, resolve or authorize the account against the authenticated caller rather than trusting the route value, and call `MapExports()`.
 
 `global.json`:
 
@@ -486,7 +487,8 @@ public static class ExportPolicy
         Array.Find(SupportedFormats, known => string.Equals(known, format, StringComparison.OrdinalIgnoreCase))
         ?? "unsupported";
 
-    // Not clamped: dates are not validated here, so extreme dates give extreme (but int-sized) values.
+    // Not bucketed: this sample does not constrain the dates, so widely separated dates can produce
+    // many distinct int values.
     public static int RangeDays(ExportRequest request) =>
         request.To.DayNumber - request.From.DayNumber + 1;
 
@@ -679,11 +681,12 @@ public static class Planted
 public static class Requests
 {
     public static ExportRequest Export(
-        string format = "xlsx",
+        string? format = "xlsx",
         int rangeDays = 30,
         int columnCount = 12) =>
         new(
-            Format: format,
+            // The record says Format is never null, but a client can send null; tests do too.
+            Format: format!,
             From: new DateOnly(2026, 1, 1),
             To: new DateOnly(2026, 1, 1).AddDays(rangeDays - 1),
             Columns: [.. Enumerable.Range(1, columnCount).Select(i => $"{Planted.ColumnPrefix}{i:D4}")],
@@ -950,7 +953,7 @@ public sealed class ExportLoggingTests
         Assert.Contains(Planted.NotifyEmail, request, StringComparison.Ordinal);
         Assert.Contains(Planted.Notes, request, StringComparison.Ordinal);
         Assert.Contains($"{Planted.ColumnPrefix}0400", request, StringComparison.Ordinal);
-        Assert.True(request.Length > 5_000, $"Expected an unbounded payload, got {request.Length} characters.");
+        Assert.True(request.Length > 5_000, $"Expected a large serialized payload, got {request.Length} characters.");
     }
 
     // ---- After: one allowlisted event ----
@@ -1051,13 +1054,18 @@ public sealed class ExportLoggingTests
         Assert.DoesNotContain(Planted.DeliveryToken, CapturedText.OfAll(app.Logs.GetSnapshot()), StringComparison.Ordinal);
     }
 
+    // Each case needs a rejection so that the event is written. A supported format is rejected here
+    // for too many columns; the last two cases have several problems, and the first failing rule wins.
     [Theory]
-    [InlineData("XLSX", 400, "xlsx")]
-    [InlineData("xlsx; token=" + Planted.DeliveryToken, 12, "unsupported")]
+    [InlineData("XLSX", 400, "xlsx", ExportRejectionReason.TooManyColumns)]
+    [InlineData("xlsx; token=" + Planted.DeliveryToken, 12, "unsupported", ExportRejectionReason.UnsupportedFormat)]
+    [InlineData(null, 12, "unsupported", ExportRejectionReason.UnsupportedFormat)]
+    [InlineData("pdf", 0, "unsupported", ExportRejectionReason.UnsupportedFormat)]
     public async Task FormatIsLoggedAsTheApplicationsValueNotTheClientsText(
-        string format,
+        string? format,
         int columnCount,
-        string expectedLoggedFormat)
+        string expectedLoggedFormat,
+        ExportRejectionReason expectedReason)
     {
         await using TestApp app = await TestApp.StartAsync();
 
@@ -1068,6 +1076,7 @@ public sealed class ExportLoggingTests
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         FakeLogRecord record = Assert.Single(app.Events());
         Assert.Equal(expectedLoggedFormat, record.GetStructuredStateValue("Format"));
+        Assert.Equal(expectedReason.ToString(), record.GetStructuredStateValue("RejectionReason"));
     }
 
     [Fact]
