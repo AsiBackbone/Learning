@@ -58,7 +58,7 @@ Low confidence and an empty evidence field. Reviewers classified it as a scanner
 defect.
 
 That conclusion is recorded, not implied by the passing badge. The repository's
-[reviewed disposition file](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/.zap/alert-suppressions.json)
+[reviewed disposition file](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/0d7b98efab7d923fb1774094cd31b00d9502f55e/.zap/alert-suppressions.json)
 contains the evidence needed to audit the decision:
 
 | Review question | Where the entry answers it |
@@ -137,11 +137,11 @@ deployment boundary needs its own evidence and review.
 
 Use the owning repository guide for exact workflow behavior, local reproduction, triage, and disposition schema:
 
-- [AsiBackbone DAST Smoke Coverage](https://github.com/AsiBackbone/AsiBackbone/blob/main/docs/quality/dast-smoke-coverage.md)
+- [AsiBackbone DAST Smoke Coverage](https://github.com/AsiBackbone/AsiBackbone/blob/f7da11d2f9f34844c62e8da81a954487d9966e64/docs/quality/dast-smoke-coverage.md)
   covers its plain sample and package-generated template target.
-- [NetCoreApplicationTemplate Dynamic Application Security Testing](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/main/docs/articles/dynamic-application-security-testing.md)
+- [NetCoreApplicationTemplate Dynamic Application Security Testing](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/0d7b98efab7d923fb1774094cd31b00d9502f55e/docs/articles/dynamic-application-security-testing.md)
   owns the dated example used on this page.
-- [ReferenceApplication Dynamic Application Security Testing](https://github.com/AsiBackbone/ReferenceApplication/blob/main/docs/dynamic-application-security-testing.md)
+- [ReferenceApplication Dynamic Application Security Testing](https://github.com/AsiBackbone/ReferenceApplication/blob/66c84b30dc267291acf79b78ce5f3db29a484cbe/docs/dynamic-application-security-testing.md)
   separates authenticated Development and unauthenticated Production-shaped results.
 
 The repositories share the interpretation pattern—instance counts, threshold, scope guard, scanner canary, and narrow
