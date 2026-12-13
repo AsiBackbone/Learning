@@ -1041,6 +1041,7 @@ Before moving on, you should be able to answer:
 ## Related Content
 
 - [ASP.NET Core learning area](index.md)
+- [Stop Logging Entire Request Objects to Debug One Failure](../articles/2026/stop-logging-entire-request-objects.md), a standalone article that works one rejected request from a request-object dump to an allowlisted event, with tests that plant a synthetic credential
 - [Middleware Ordering Changes Behavior](middleware-ordering-changes-behavior.md)
 - [Secure-by-Default ASP.NET Core Configuration](secure-by-default-configuration.md)
 - [Decision Receipts and Acknowledgment](../tutorials/decision-receipts-and-acknowledgment.md)
