@@ -6,6 +6,10 @@ Learning releases are archival and citation snapshots of educational material. T
 
 ## [Unreleased]
 
+### Added
+
+- Added the feed-enabled [Independent Review Requested for RCDS-005](docs/getting-started/rcds-005-independent-review-request.md) community page after maintainer approval of Organization Discussion #89. It pins the public RCDS review snapshot, separates four bounded mathematical and record-integrity scopes, requires reviewers to state their independence, methods, findings and limitations, and supplies reviewed X publication copy linking readers to the Learning page and approved discussion (cdcavell/RCDS#21).
+
 ## [1.10.0] - 2026-12-12
 
 ### Security
