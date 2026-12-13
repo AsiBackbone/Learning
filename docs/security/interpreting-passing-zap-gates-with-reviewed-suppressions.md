@@ -147,11 +147,11 @@ deployment boundary needs its own evidence and review.
 
 Use the owning repository guide for exact workflow behavior, local reproduction, triage, and disposition schema:
 
-- [AsiBackbone DAST Smoke Coverage](https://github.com/AsiBackbone/AsiBackbone/blob/f7da11d2f9f34844c62e8da81a954487d9966e64/docs/quality/dast-smoke-coverage.md)
+- [AsiBackbone DAST Smoke Coverage](https://asibackbone.github.io/AsiBackbone/quality/dast-smoke-coverage.html)
   covers its plain sample and package-generated template target.
-- [NetCoreApplicationTemplate Dynamic Application Security Testing](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/0d7b98efab7d923fb1774094cd31b00d9502f55e/docs/articles/dynamic-application-security-testing.md)
+- [NetCoreApplicationTemplate Dynamic Application Security Testing](https://asibackbone.github.io/NetCoreApplicationTemplate/articles/dynamic-application-security-testing.html)
   owns the dated example used on this page.
-- [ReferenceApplication Dynamic Application Security Testing](https://github.com/AsiBackbone/ReferenceApplication/blob/66c84b30dc267291acf79b78ce5f3db29a484cbe/docs/dynamic-application-security-testing.md)
+- [ReferenceApplication Dynamic Application Security Testing](https://asibackbone.github.io/ReferenceApplication/dynamic-application-security-testing.html)
   separates authenticated Development and unauthenticated Production-shaped results.
 
 The repositories share the interpretation pattern—instance counts, threshold, scope guard, scanner canary, and narrow
