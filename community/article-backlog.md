@@ -1082,7 +1082,8 @@ Lead to Structured Logging Without Sensitive-Data Sprawl for the complete event 
 - **Level:** Intermediate
 - **Implementation issue:** [#522](https://github.com/AsiBackbone/Learning/issues/522)
 - **Publication order:** 5 of 6
-- **Candidate slug:** `when-explicit-ef-core-transaction-needed`
+- **Publication:** [Published December 16, 2026](../docs/articles/2026/when-explicit-ef-core-transaction-needed.md)
+- **Permanent slug:** `when-explicit-ef-core-transaction-needed`
 
 #### Reader / search problem
 
