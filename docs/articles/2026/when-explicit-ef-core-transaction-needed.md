@@ -1,11 +1,11 @@
 ---
 title: Do You Need an Explicit EF Core Transaction for This Save?
-description: By default, one SaveChangesAsync is already atomic on a relational provider. Add an explicit EF Core transaction only when one invariant spans several writes.
+description: With default settings and no wider transaction, one SaveChangesAsync is atomic on a relational provider. Add a transaction when an invariant spans writes.
 author: Christopher D. Cavell
 published: "2026-12-16"
 summary: An order and its lines are saved, stock is taken from the shelf count, and a developer wonders whether to add BeginTransactionAsync. On a relational provider, with EF Core's default transaction behavior and no transaction already open, one SaveChangesAsync applies all of its tracked changes atomically, so when the whole unit of work fits in one save, that save is the boundary. Two saves without an explicit transaction commit separately, and a failure in the second can leave the first committed. An explicit transaction is justified when one local invariant needs several writes that cannot become one save, such as a tracked insert and a set-based ExecuteUpdateAsync. Keep that transaction in one coordinating operation, run it inside the execution strategy so a retrying strategy can replay it as a whole, and verify the result in tests through a fresh context. Atomicity does not prevent lost updates, and a database rollback does not undo an HTTP call or a message that has already left the process.
 feed: true
-x_post: By default, one SaveChangesAsync is already atomic on a relational provider. Add BeginTransactionAsync only when one invariant spans several writes.
+x_post: By default, with no wider transaction open, one SaveChangesAsync is already atomic on a relational provider. Add BeginTransactionAsync only when one invariant spans several writes.
 x_hashtags:
   - DotNet
 x_question: "Where does your unit of work end?"
@@ -41,12 +41,12 @@ This is a local invariant: every row it mentions lives in one relational databas
 
 The tests seed a desk lamp with five on hand and a lamp shade with one. Order `ORD-1001` asks for two lamps and one shade, which fits. Order `ORD-1002` asks for two lamps and two shades. The lamp line would fit on its own, but the shade line would take `OnHand` to `-1`, so the `CHECK` constraint rejects it. That rejection is the forced persistence failure in most of the failure tests below: it comes from the database, deterministically, after EF Core has sent the earlier statements, not from a mock that throws before anything is persisted.
 
-## One `SaveChangesAsync` Is Already a Transaction
+## One `SaveChangesAsync` Is Atomic by Default
 
 The first version loads each product, lowers its shelf count, adds the order with its lines, and saves once:
 
 ```csharp
-Order order = NewOrder(request);
+Order order = NewOrder(request); // validates, and builds the lines in product order
 
 foreach (OrderLine line in order.Lines)
 {
@@ -173,7 +173,7 @@ public static async Task<int> PlaceAsync(
 }
 ```
 
-(The argument checks and comments are in the appendix.) `Validate` rejects a missing or blank reference, a missing or empty line list, a null line, and a quantity that is not positive, before anything is written; `AnInvalidRequestIsRejectedBeforeAnyWrite` covers the seven cases through `PlaceAsync`, and `NewOrder` runs the same checks for the one-save operation. The line list is then copied, so every attempt uses the same snapshot even if the caller's list changes later; the caller must not change it while the copy is being made, and the lines themselves are immutable records. `ReserveStockAsync` runs the `ExecuteUpdateAsync` decrement above once per line, as its own `UPDATE` statement, in product ID order; `StockIsUpdatedInProductOrderNotRequestOrder` pins that order. It calls the method through the broken no-transaction variant, where each committed `UPDATE` shows the order they ran in, so it pins `ReserveStockAsync`, which `PlaceAsync` uses. It is `internal`, not public, because outside a transaction each of its statements would commit by itself. That is a convention limiting who calls it, not enforcement: code in the same assembly could still call it without a transaction, as the broken variants do.
+(The argument checks and comments are in the appendix.) `Validate` rejects a missing or blank reference, a missing or empty line list, a null line, and a quantity that is not positive, before anything is written; `AnInvalidRequestIsRejectedBeforeAnyWrite` covers the seven cases through `PlaceAsync`, and `NewOrder` runs the same checks for the one-save operation. The line list is then copied, so every attempt uses the same snapshot of the lines even if the caller's list changes later. The caller must not change the list while `PlaceAsync` validates and copies it, and the lines themselves are immutable records. `ReserveStockAsync` runs the `ExecuteUpdateAsync` decrement above once per line, as its own `UPDATE` statement, in product ID order; `StockIsUpdatedInProductOrderNotRequestOrder` pins that order. It calls the method through the broken no-transaction variant, where each committed `UPDATE` shows the order they ran in, so it pins `ReserveStockAsync`, which `PlaceAsync` uses. It is `internal`, not public, because outside a transaction each of its statements would commit by itself. That is a convention limiting who calls it, not enforcement: code in the same assembly could still call it without a transaction, as the broken variants do.
 
 `ExplicitTransactionCommitsTheOrderAndTheStockTogether` places `ORD-1001` and finds everything committed. `ExplicitTransactionRollsBackEveryWriteWhenOneFails` places `ORD-1002`. The order `INSERT` and the lamp `UPDATE` succeed inside the transaction, the shade `UPDATE` fails with the constraint error, and the exception leaves the `await using` block before `CommitAsync`. Disposing an uncommitted transaction rolls it back, so the context's `CurrentTransaction` is null afterward, and a new context finds no order, no lines, five lamps, and one shade. `TwoLinesForOneProductCannotOverdrawItsStock` shows the same rollback when one order asks for three lamps on each of two lines: each line fits alone, and the second decrement fails. `AnUnknownProductIsRejectedByTheForeignKeyAndRolledBack` shows that an unknown product is caught earlier, by the order line's foreign key when the order is saved, and surfaces as a `DbUpdateException`.
 
@@ -258,7 +258,7 @@ The appendix contains twenty test methods, one of them a theory with seven cases
 | Two lines for the same product that together exceed its stock roll back the whole order | `TwoLinesForOneProductCannotOverdrawItsStock` |
 | Placing the same order reference twice fails on the unique index, and stock is taken once | `ARepeatedReferenceFailsInsteadOfDuplicatingTheOrder` |
 | With a retrying strategy, a transaction begun outside the strategy makes `SaveChangesAsync` throw, and nothing is committed | `RetryingStrategyRejectsAManualTransactionOutsideIt` |
-| Inside the strategy, an injected fault after the first insert replays the whole transaction (the order `INSERT` command is sent twice, once per attempt), and exactly one order is committed | `RetryingStrategyReplaysTheWholeTransaction` |
+| Inside the strategy, an injected fault after the first insert makes the delegate run twice: the interceptor observes two order `INSERT` commands, one per attempt, and exactly one order is committed | `RetryingStrategyReplaysTheWholeTransaction` |
 | The same replay without `ChangeTracker.Clear()` fails on SQLite, because the rolled-back order is still tracked with the key the retry receives | `ARetryThatKeepsTheFailedAttemptsEntitiesFails` |
 | Two atomic read-modify-write saves, arranged so that one reads stale data, lose one decrement | `AnAtomicSaveCanStillLoseAConcurrentUpdate` |
 | A set-based decrement under the same interleaving applies both decrements | `ASetBasedDecrementUsesTheRowsCurrentValue` |
@@ -270,10 +270,10 @@ The appendix contains twenty test methods, one of them a theory with seven cases
 
 | Situation | What to use | Why |
 | --- | --- | --- |
-| Every change the invariant needs can be tracked and saved together, such as a parent with its children | One `SaveChangesAsync`, with no explicit transaction | With default settings on a relational provider, one save is already atomic. Wrapping it adds nothing to that guarantee and can lengthen locks |
+| Every change the invariant needs can be tracked and saved together, such as a parent with its children | One `SaveChangesAsync`, with no explicit transaction | With default settings on a relational provider and no wider transaction open, one save is already atomic. Wrapping it adds nothing to that guarantee and can lengthen locks |
 | Several writes share one local invariant and cannot honestly become one save, such as a tracked insert with a set-based update, or a save whose generated value the next write needs | One explicit transaction, owned by one operation, inside the execution strategy, around only those writes | It makes the writes commit or roll back together, and keeps the commit visible in one place |
 | Several saves that do not share an invariant | Separate saves | Wrapping them together only lengthens the transaction and couples unrelated failures |
-| A concurrent change could be overwritten | A concurrency token, a set-based update, or a deliberately chosen isolation level, tested on the production provider | Atomicity alone does not prevent lost updates |
+| A concurrent change could be overwritten | A concurrency token, a set-based update (in production, with its stock condition in the `Where`, as described above), or a deliberately chosen isolation level, tested on the production provider | Atomicity alone does not prevent lost updates |
 | The operation also calls another service, sends a message, or waits for a person | Either commit local state and then perform the remote effect, or record the intent in the same local transaction as the state change and deliver it after the commit (an outbox), with reconciliation for the gap | A database rollback cannot undo a remote side effect, and a transaction should not stay open while something waits |
 
 ## Continue Deeper
@@ -502,10 +502,10 @@ public static class OrderWrites
 
         Validate(request);
 
-        // Copy the line list so that every attempt uses the same snapshot, even if
-        // the caller's list changes later. The caller must not change it while the
-        // copy is being made; LineRequest is an immutable record, so the copied
-        // lines cannot change afterward.
+        // Copy the line list so that every attempt uses the same snapshot of the
+        // lines, even if the caller's list changes later. The caller must not change
+        // the list while PlaceAsync validates and copies it; LineRequest is an
+        // immutable record, so the copied lines cannot change afterward.
         request = request with { Lines = [.. request.Lines] };
 
         // With a retrying execution strategy, everything inside this delegate is
