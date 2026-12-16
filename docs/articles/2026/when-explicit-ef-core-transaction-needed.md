@@ -19,9 +19,9 @@ x_question: "Where does your unit of work end?"
 
 **Prerequisites:** Comfortable reading C# and adding entities and calling `SaveChangesAsync` with EF Core. Change tracking, `ExecuteUpdateAsync`, explicit transactions, execution strategies, and the SQLite test setup are explained in the article. No AsiBackbone package or prior Learning material is required.
 
-**Sample scope:** The sample uses EF Core 10 with the SQLite provider (`Microsoft.EntityFrameworkCore.Sqlite` 10.0.16), a relational provider that supports transactions, and enforces its rule with a database `CHECK` constraint. The behavior the article relies on (one transaction per `SaveChangesAsync` on a provider that supports transactions, `BeginTransactionAsync`, `ExecuteUpdateAsync` running immediately, and execution strategies) is documented for current EF Core versions; `ExecuteUpdateAsync` was added in EF Core 7. Isolation, locking, and retry behavior differ between database engines, and SQLite allows one writer at a time, so the tests show the guarantee on SQLite and do not substitute for tests against your production provider. The shop, its products, orders, and references are fictional. The example has no web host: the operations take a `DbContext`, as an endpoint or handler would receive one. The operations validate the request's shape (a reference, at least one line, positive quantities) before writing, but they let the provider's exceptions surface for an unknown product, insufficient stock, or a repeated reference, so that the tests can show where each failure comes from; a real application would translate those into its own results.
+**Sample scope:** The sample uses EF Core 10 with the SQLite provider (`Microsoft.EntityFrameworkCore.Sqlite` 10.0.16), a relational provider that supports transactions, and enforces its rule with a database `CHECK` constraint. The behavior the article relies on (one transaction per `SaveChangesAsync` on a provider that supports transactions, `BeginTransactionAsync`, `ExecuteUpdateAsync` running immediately, and execution strategies) is documented for current EF Core versions; `ExecuteUpdateAsync` was added in EF Core 7. Isolation, locking, and retry behavior differ between database engines, and SQLite allows one writer at a time, so the tests show the guarantee on SQLite and do not substitute for tests against your production provider. The shop, its products, orders, and references are fictional. The example has no web host: the operations take a `DbContext`, as an endpoint or handler would receive one. Both operations validate the request's shape (a reference, at least one non-null line, positive quantities) before writing. The transactional operation, `PlaceAsync`, then lets the provider's exceptions surface for an unknown product, insufficient stock, or a repeated reference, so that the tests can show where each failure comes from; a real application would translate those into its own results.
 
-**Verification:** The application code, project files, and eighteen test methods in the [appendix](#appendix-complete-code), one of them a theory, were compiled and run on .NET 10 on December 16, 2026, and all twenty-one test cases passed on three consecutive runs; the appendix records the [environment and command](#environment-used-for-verification). Each behavior the article attributes to a named test is pinned by that test. Statements attributed to Microsoft's documentation reflect that documentation as of December 16, 2026, and were not otherwise tested.
+**Verification:** The application code, project files, and twenty test methods in the [appendix](#appendix-complete-code), one of them a theory, were compiled and run on .NET 10 on December 16, 2026, and all twenty-six test cases passed on three consecutive runs; the appendix records the [environment and command](#environment-used-for-verification). Each outcome the article attributes to a named test is asserted by that test, mostly as committed database state. Where the article explains the mechanism behind an outcome, such as identity resolution or SQLite reusing a key, that explanation comes from the documentation and the observed outcome; the tests do not assert every internal step. Statements attributed to Microsoft's documentation reflect that documentation as of December 16, 2026, and were not otherwise tested.
 
 **License:** Original prose is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), and original code examples are additionally offered under the [MIT License](https://opensource.org/license/mit), as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md). Third-party material, where identified, remains under its original license.
 
@@ -61,9 +61,9 @@ db.Orders.Add(order);
 await db.SaveChangesAsync(cancellationToken);
 ```
 
-Every change here is tracked: one new order, its new lines, and two modified products. Microsoft's [transactions documentation](https://learn.microsoft.com/en-us/ef/core/saving/transactions) states that, by default, if the database provider supports transactions, all changes in a single call to `SaveChanges` are applied in a transaction, and if any of them fail, the transaction is rolled back and none are applied. The same page notes that all relational database providers support transactions, while other kinds of provider may throw or do nothing when transaction APIs are called, so this guarantee belongs to the provider, not to EF Core alone. The EF Core InMemory provider, for example, is not a relational database and cannot demonstrate it.
+Every change here is tracked: in this example, one new order, its new lines, and two modified products. Microsoft's [transactions documentation](https://learn.microsoft.com/en-us/ef/core/saving/transactions) states that, by default, if the database provider supports transactions, all changes in a single call to `SaveChanges` are applied in a transaction, and if any of them fail, the transaction is rolled back and none are applied. The same page notes that all relational database providers support transactions, while other kinds of provider may throw or do nothing when transaction APIs are called, so this guarantee belongs to the provider, not to EF Core alone. The EF Core InMemory provider, for example, is not a relational database and cannot demonstrate it.
 
-Two settings qualify "by default". `Database.AutoTransactionBehavior` defaults to `WhenNeeded`: EF Core starts a transaction when a save needs more than one statement, and relies on the database's implicit transaction for a single statement, so the save is all or nothing either way. Setting it to `Never` removes that guarantee, and the documentation warns that earlier commands of a multi-command save may then stay committed. And if a transaction is already open on the context, the save joins it and does not commit by itself; that case is the subject of the rest of this article.
+Two settings qualify "by default". `Database.AutoTransactionBehavior` defaults to `WhenNeeded`: EF Core starts a transaction when a save needs one, and for most single SQL statements relies on the database's implicit transaction instead, so the save is all or nothing either way. Setting it to `Never` removes that guarantee, and the documentation warns that earlier commands of a multi-command save may then stay committed. And if a transaction is already open, whether begun on the context or an ambient `TransactionScope` that the provider enlists in, the save joins it and does not commit by itself; that case is the subject of the rest of this article. Later statements about "one save" assume these defaults.
 
 `OneSaveCommitsTheOrderAndTheStockTogether` places `ORD-1001` and finds the order, its two lines, and both stock changes committed. `OneSaveThatFailsLeavesNothingBehind` places `ORD-1002`. `SaveChangesAsync` throws a `DbUpdateException` whose inner `SqliteException` has error code 19 (`SQLITE_CONSTRAINT`) and names `CK_Products_OnHand_NotNegative`. A new context then finds no order, no lines, five lamps, and one shade. The lamp decrement was valid, and it was still rolled back, because it was part of the same save.
 
@@ -71,7 +71,7 @@ Two settings qualify "by default". `Database.AutoTransactionBehavior` defaults t
 
 ## Two Saves Without an Explicit Transaction Commit Separately
 
-Now the same work is split, as it often is when an "add order" step and a "reserve stock" step each end with their own save:
+Now the same work is split, with default settings and no wider transaction, as it often is when an "add order" step and a "reserve stock" step each end with their own save:
 
 ```csharp
 Order order = OrderWrites.NewOrder(request);
@@ -94,7 +94,7 @@ await db.SaveChangesAsync(cancellationToken); // a second, separate transaction
 
 Both saves used the same `DbContext` instance. In an ASP.NET Core application, that instance would usually be the one registered as scoped and shared for the whole request. **A request-scoped context is not a request-wide transaction.** Each `SaveChangesAsync` on it commits by itself unless something wider has been started.
 
-The context that failed is not safe to keep using, either. Its order is tracked as saved, and its products are still marked modified with values the database rejected, so another `SaveChangesAsync` on it would try to write them again. After a failed save, discard the context, or clear its change tracker deliberately, rather than carrying on as if nothing happened.
+**After a failed save, the safest default is to discard the context.** In this test, its order is tracked as saved, and its products are still marked modified with values the database rejected, so another `SaveChangesAsync` on it would try to write them again. For a failure you understand and can recover from, code may deliberately reset the tracked state and continue, but clearing the change tracker does not repair a failed connection or transaction. The one-save operation leaves this decision to its caller: it saves whatever else is pending on the context and joins any transaction the caller opened, so the caller owns the context.
 
 The fix for this version is usually not a transaction. Nothing here needs two saves: move the stock change before the first save, delete the second, and it becomes the one-save version above. Reach for an explicit transaction only when collapsing the writes is not possible or not wise.
 
@@ -114,13 +114,13 @@ int updated = await db.Products
         cancellationToken);
 ```
 
-`ASetBasedDecrementUsesTheRowsCurrentValue` repeats the same arranged interleaving with this decrement, and finds one lamp on hand after both orders. There is no application read to go stale. (How truly concurrent `UPDATE` statements interact is the database engine's business. SQLite allows one writer at a time. Server databases differ by engine and isolation level, with row locks, row versioning, deadlock detection, and serialization failures that a caller may have to retry. Verify that behavior on your production provider.)
+`ASetBasedDecrementUsesTheRowsCurrentValue` repeats the same arranged interleaving with this decrement, and finds one lamp on hand after both orders. There is no application read to go stale. (The operation it calls, shown below, also clears the context's change tracker first, so the stale lamp that the second context had loaded is detached and cannot be written back by a later save.) (How truly concurrent `UPDATE` statements interact is the database engine's business. SQLite allows one writer at a time. Server databases differ by engine and isolation level, with row locks, row versioning, deadlock detection, and serialization failures that a caller may have to retry. Verify that behavior on your production provider.)
 
 This choice changes the transaction question. Microsoft's documentation is explicit that `ExecuteUpdate` and `ExecuteDelete` take effect immediately, have no interaction with the change tracker, cannot be accumulated and applied by `SaveChanges`, and do not start a transaction of their own. The order still has to be saved with `SaveChangesAsync`, so the unit of work is now at least two writes, and they cannot become one save.
 
 Without a transaction, the result is worse than before. `SeparateWritesCanCommitTheOrderAndPartOfTheStock` runs the repaired operation with its transaction removed. The order and its lines commit, the lamp `UPDATE` commits and leaves three lamps, and only the shade `UPDATE` fails. The database now holds an order with no complete stock reservation, and two lamps taken for an order that did not reserve its shade.
 
-This is the case the explicit transaction exists for: **one local invariant, several writes that cannot honestly become one save.** Other examples include a value that the database generates in one save and that the next write needs, when navigation properties or client-generated keys cannot supply it in the same save, and a stored procedure or raw SQL statement that has to commit with tracked changes, which joins the transaction only if it runs on the same connection and transaction.
+This is the case the explicit transaction exists for: **one local invariant, several writes that cannot honestly become one save.** Other examples include a value that the database generates in one save and that the next write needs, when navigation properties or client-generated keys cannot supply it in the same save, and a stored procedure or raw SQL statement that has to commit with tracked changes, which joins the transaction only if it runs on the same connection and transaction, or in an ambient transaction that the provider enlists in.
 
 ## The Smallest Explicit Transaction
 
@@ -136,13 +136,14 @@ public static async Task<int> PlaceAsync(
             "PlaceAsync must start with no pending changes on the context.");
     }
 
-    if (db.Database.CurrentTransaction is not null)
+    if (db.Database.CurrentTransaction is not null || Transaction.Current is not null)
     {
         throw new InvalidOperationException(
             "PlaceAsync must start its own transaction; one is already open.");
     }
 
     Validate(request);
+    request = request with { Lines = [.. request.Lines] };
 
     IExecutionStrategy strategy = db.Database.CreateExecutionStrategy();
 
@@ -168,21 +169,21 @@ public static async Task<int> PlaceAsync(
 }
 ```
 
-(The argument checks and comments are in the appendix.) `Validate` rejects a blank reference, an order with no lines, and a quantity that is not positive, before anything is written; `AnInvalidRequestIsRejectedBeforeAnyWrite` covers the four cases. `ReserveStockAsync` runs the `ExecuteUpdateAsync` decrement above for each line, in product ID order. It is `internal`, not public: outside a transaction, each of its `UPDATE` statements would commit by itself.
+(The argument checks and comments are in the appendix.) `Validate` rejects a missing or blank reference, a missing or empty line list, a null line, and a quantity that is not positive, before anything is written; `AnInvalidRequestIsRejectedBeforeAnyWrite` covers the seven cases through `PlaceAsync`, and `NewOrder` runs the same checks for the one-save operation. The lines are then copied, so a retry works from the same request even if the caller's list changes. `ReserveStockAsync` runs the `ExecuteUpdateAsync` decrement above once per line, as its own `UPDATE` statement, in product ID order; `StockIsUpdatedInProductOrderNotRequestOrder` pins that order. It is `internal`, not public, because outside a transaction each of its statements would commit by itself. That is a convention limiting who calls it, not enforcement: code in the same assembly could still call it without a transaction, as the broken variants do.
 
 `ExplicitTransactionCommitsTheOrderAndTheStockTogether` places `ORD-1001` and finds everything committed. `ExplicitTransactionRollsBackEveryWriteWhenOneFails` places `ORD-1002`. The order `INSERT` and the lamp `UPDATE` succeed inside the transaction, the shade `UPDATE` fails with the constraint error, and the exception leaves the `await using` block before `CommitAsync`. Disposing an uncommitted transaction rolls it back, so the context's `CurrentTransaction` is null afterward, and a new context finds no order, no lines, five lamps, and one shade. `TwoLinesForOneProductCannotOverdrawItsStock` shows the same rollback when one order asks for three lamps on each of two lines: each line fits alone, and the second decrement fails. `AnUnknownProductIsRejectedByTheForeignKeyAndRolledBack` shows that an unknown product is caught earlier, by the order line's foreign key when the order is saved, and surfaces as a `DbUpdateException`.
 
-The sample lets the `CHECK` constraint report insufficient stock so that the failure comes from the database, after earlier statements in the transaction have run. Production code would usually state the rule in the update itself, with `Where(p => p.Id == line.ProductId && p.OnHand >= line.Quantity)`, treat zero affected rows as "insufficient stock or no such product", and return its own result instead of letting a provider exception become control flow. Keep the constraint as a backstop. The transaction question does not change: the earlier writes still need to be rolled back.
+The sample lets the `CHECK` constraint report insufficient stock so that the failure comes from the database, after earlier statements in the transaction have run. That is a deliberate teaching choice. Production code would usually state the rule in the update itself, with `Where(p => p.Id == line.ProductId && p.OnHand >= line.Quantity)`, and return its own result instead of letting a provider exception become control flow. Zero affected rows then means either that the product does not exist or that it has too little stock; if the business contract needs different responses, the code must tell the two apart, for example with a follow-up existence check inside the same transaction. Keep the constraint as a backstop. The transaction question does not change: the earlier writes still need to be rolled back. And the scope stays small on purpose: this is transactional consistency for a simplified stock decrement, not a reservation system with cancellation, expiry, fulfillment, and reconciliation.
 
 A few choices keep this transaction small and its ownership visible:
 
 - **One operation owns it.** The transaction starts and ends in `PlaceAsync`. It is not started in middleware or a filter and committed by whichever repository happens to run last. A reader can see every statement that the commit covers.
-- **It covers only the invariant.** Validation, loading reference data, and building the response stay outside it. The longer a transaction stays open, the longer it can hold locks, and the more it can contend with other work. The order of the writes matters too: the stock rows are the ones other orders compete for, and updating them last, in a consistent product order, keeps their locks short and reduces deadlock risk on databases that lock rows.
-- **It refuses to commit someone else's work.** `PlaceAsync` throws if the caller left other changes pending on the context, because its `SaveChangesAsync` would commit them as part of an order. `PlaceAsyncRefusesAContextWithOtherPendingChanges` adds an unrelated product before calling it and shows that the call throws and nothing, including that product, is saved. It also throws if a transaction is already open, because then the caller, not `PlaceAsync`, would decide whether the order commits; `PlaceAsyncRefusesToRunInsideACallersTransaction` pins that.
-- **It takes over the context while it runs.** `ChangeTracker.Clear()` prepares each attempt for a retry, and it also detaches any unchanged entities the caller had loaded. On success, the new order is left tracked. On failure, the context can still track the order from the rolled-back attempt, with a key that was never committed. So the contract is: the caller must not rely on entities it loaded earlier staying tracked, and should discard the context after a failure. If the context is shared with other work in the request, the alternative is Microsoft's own pattern: create a new context inside the retried delegate, for example from an `IDbContextFactory<TContext>`, so each attempt has its own change tracker.
+- **It covers only the invariant.** Validation, loading reference data, and building the response stay outside it. The longer a transaction stays open, the longer it can hold locks, and the more it can contend with other work. The order of the writes can matter too. On databases that use row-level locking, updating the contested stock rows late in the transaction and in a consistent product order can shorten how long their locks are held and reduce some deadlock opportunities, and inserting order lines in product order keeps the foreign-key checks on those rows in the same order. The actual effect depends on the engine, the isolation level, and the execution plan; the SQLite tests do not measure it.
+- **It refuses to commit someone else's work.** `PlaceAsync` throws if the caller left other changes pending on the context, because its `SaveChangesAsync` would commit them as part of an order. `PlaceAsyncRefusesAContextWithOtherPendingChanges` adds an unrelated product before calling it and shows that the call throws and nothing, including that product, is saved. It also throws if a transaction is already open, either one begun through the context's `Database` API or an ambient `TransactionScope` (`Transaction.Current`), because then the caller, not `PlaceAsync`, would decide whether the order commits; `PlaceAsyncRefusesToRunInsideACallersTransaction` and `PlaceAsyncRefusesToRunInsideAnAmbientTransaction` pin both.
+- **It takes over the context while it runs.** `ChangeTracker.Clear()` prepares each attempt for a retry, and it also detaches any unchanged entities the caller had loaded. On success, the new order is left tracked. If an attempt fails after the order was inserted and the transaction rolls back normally, the context can still track that order, with a key that was never committed. (A validation or ownership failure happens before anything is tracked, and a failure during commit is different again, because the order may in fact have committed; see the retry section.) So the contract is: the caller must not rely on entities it loaded earlier staying tracked, and should discard the context after a failure. If the context is shared with other work in the request, the alternative is Microsoft's own pattern: create a new context inside the retried delegate, for example from an `IDbContextFactory<TContext>`, so each attempt has its own change tracker.
 - **It does not mix tracked and untracked edits of the same rows.** `ExecuteUpdateAsync` does not update tracked entities. Microsoft's [ExecuteUpdate and ExecuteDelete documentation](https://learn.microsoft.com/en-us/ef/core/saving/execute-insert-update-delete) shows a later `SaveChangesAsync` overwriting a set-based update with a stale tracked value, and says it is usually a good idea to avoid mixing the two. Here the products are never tracked inside the operation.
 
-When `SaveChangesAsync` runs inside a transaction you started, EF Core does not start another. On providers that support them, it creates a savepoint first and rolls back to the savepoint if the save fails, which leaves your transaction open for you to decide what to do. There are exceptions: the documentation notes that EF Core creates no savepoints on SQL Server when Multiple Active Result Sets (MARS) is enabled on the connection, and then a failed save can leave the transaction in an unknown state. The operation above does not catch and continue, so it does not depend on savepoints, and the tests do not exercise them; it lets the failure end the whole transaction.
+When `SaveChangesAsync` runs inside a transaction you started, EF Core does not start another. On providers that support them, it creates a savepoint first and rolls back to the savepoint if the save fails, which leaves your transaction open for you to decide what to do. There are exceptions: the documentation notes that EF Core creates no savepoints on SQL Server when Multiple Active Result Sets (MARS) is enabled on the connection, and then a failed save can leave the transaction in an unknown state. The operation above does not catch and continue, so it does not depend on savepoints; it lets the failure end the whole transaction. The tests whose failure happens inside that save, such as the unknown product and the repeated reference, run through this savepoint path, but they do not assert it or continue the transaction afterward.
 
 ## Read the Evidence From a Fresh Context
 
@@ -195,7 +196,7 @@ The same test setup separates four lifetimes that are easy to blur:
 | Lifetime | What decides it | In this example |
 | --- | --- | --- |
 | Context | Who creates and disposes the `DbContext`; in ASP.NET Core, usually a scoped registration | Each test gives each operation call its own context. In an application, several operations in one request may share the scoped context, which is why `PlaceAsync` refuses pending changes and an open transaction |
-| Request | The HTTP request, from the first middleware to the response | Not modeled. A request may run several operations, and each `SaveChangesAsync` still commits on its own |
+| Request | The HTTP request, from the first middleware to the response | Not modeled. A request may run several operations, and each `SaveChangesAsync` still commits on its own unless a wider transaction is open |
 | Transaction | `BeginTransactionAsync` to `CommitAsync`, or one `SaveChangesAsync` | The body of `PlaceAsync`, a few statements long |
 | Workflow | The business process, which may include people and other systems | Not a transaction. A workflow that waits should persist its state and end its transaction |
 
@@ -216,7 +217,7 @@ The fix is the one Microsoft documents, and it is already in `PlaceAsync`: ask t
 Replaying a delegate has consequences of its own:
 
 - **The delegate must rebuild its own state.** `PlaceAsync` clears the change tracker and creates a new `Order` at the start of each attempt. `ARetryThatKeepsTheFailedAttemptsEntitiesFails` runs the same delegate without `Clear()`. The first attempt's order is still tracked after its insert was rolled back, with the key SQLite assigned to it. SQLite assigns the same key to the retried insert, and EF Core refuses to track a second `Order` with that key, so the retry fails and nothing is committed. A database that does not reuse the key would not fail this way, but the stale order would still be tracked as if it had been saved.
-- **A failure during commit can be ambiguous.** Microsoft's documentation notes that if the connection drops while the transaction is being committed, the outcome is unknown, and that retrying as if it had rolled back can fail or duplicate data. It describes adding a check that the work succeeded, for example with `ExecuteInTransactionAsync` and its `verifySucceeded` delegate. This sample writes the delegate out so each step is visible; `ExecuteInTransactionAsync` packages the same begin, operate, and commit shape with that verification. In this sample, `Order.Reference` has a unique index, so a retry of an order that actually committed fails with a constraint violation instead of creating a duplicate; `ARepeatedReferenceFailsInsteadOfDuplicatingTheOrder` places the same order twice and shows the second attempt failing with stock taken once. That makes the ambiguity visible, not resolved: the caller still has to find out what happened.
+- **A failure during commit can be ambiguous.** Microsoft's documentation notes that if the connection drops while the transaction is being committed, the outcome is unknown, and that retrying as if it had rolled back can fail or duplicate data. It describes adding a check that the work succeeded, for example with `ExecuteInTransactionAsync` and its `verifySucceeded` delegate. This sample writes the delegate out so each step is visible; `ExecuteInTransactionAsync` packages the same begin, operate, and commit shape with that verification. In this sample, `Order.Reference` has a unique index, so a retry of an order that actually committed fails with a constraint violation instead of creating a duplicate; `ARepeatedReferenceFailsInsteadOfDuplicatingTheOrder` places the same order twice and shows the second attempt failing with stock taken once. Without that unique index, the same retry would insert a second order and take stock twice. Even with it, the ambiguity is visible, not resolved: the caller still has to find out what happened.
 - **Retriable is not idempotent.** An execution strategy makes database work repeatable after a transient failure. It does not make the business operation idempotent. A stable request identifier, such as the order reference, and an explicit policy for verifying an unknown outcome are separate design decisions.
 - **Retries need to be safe to repeat.** Only the database work belongs inside the delegate. Anything that leaves the process would be repeated too, which is one more reason the next section keeps it out.
 
@@ -230,11 +231,11 @@ Also outside the transaction's promise:
 
 - **Lost updates and other concurrency anomalies.** As the earlier test showed, an atomic read-modify-write can still overwrite a concurrent change. Use a concurrency token, a set-based update, or an isolation level chosen for the specific anomaly, and test it on the production provider, where locking and isolation semantics apply.
 - **Exactly-once behavior.** A transaction makes its own statements commit or roll back together. It does not make a retried request, a duplicate message, or a remote call happen exactly once.
-- **Other databases and services.** Work in a second database, or in a second context with its own connection, is not in this transaction unless you deliberately share the connection and transaction, and a distributed transaction is a separate decision with its own support limits.
+- **Other databases and services.** Work in a second database, or in a second context with its own connection, is not in this transaction unless you deliberately share the connection and transaction, or use an ambient `TransactionScope` that the providers enlist in. Ambient and distributed transactions are separate decisions, with provider support and platform limits of their own.
 
 ## What the Tests Show
 
-The appendix contains eighteen test methods, one of them a theory with four cases, for twenty-one test cases. Each creates and seeds its own SQLite database file, runs one scenario, and reads the outcome through a new context. The forced persistence failures come from the database: the stock `CHECK` constraint, the order line's foreign key, or the unique order reference. The retry tests use an injected fault and a stand-in retrying strategy, and the ownership and validation tests fail in application code before anything is written. "Nothing committed" in the table means the seeded state exactly: no orders or lines, two products, and both stock counts unchanged.
+The appendix contains twenty test methods, one of them a theory with seven cases, for twenty-six test cases. Each creates and seeds its own SQLite database file, runs one scenario, and reads the outcome through a new context. The forced persistence failures come from the database: the stock `CHECK` constraint, the order line's foreign key, or the unique order reference. The retry tests use an injected fault and a stand-in retrying strategy, and the ownership and validation tests fail in application code before anything is written. "Nothing committed" in the table means the snapshot matches the seed: no orders or lines, two products, and both stock counts unchanged. Each test enables SQLite foreign keys explicitly in its connection string.
 
 | Claim | Test |
 | --- | --- |
@@ -242,16 +243,18 @@ The appendix contains eighteen test methods, one of them a theory with four case
 | When one change in that save violates the constraint, none of its changes are committed, including the valid lamp decrement | `OneSaveThatFailsLeavesNothingBehind` |
 | Two saves on one context commit separately: the order and lines persist when the second save fails, while the failed context still tracks a value the database rejected | `TwoSavesCanCommitTheOrderWithoutItsStock` |
 | A save followed by set-based updates without a transaction commits the order and the lamp decrement, and fails only the shade | `SeparateWritesCanCommitTheOrderAndPartOfTheStock` |
+| Stock is updated in product ID order even when the request lists the shade first, so the lamp decrement commits before the shade fails | `StockIsUpdatedInProductOrderNotRequestOrder` |
 | The explicit transaction commits the order, lines, and both decrements together | `ExplicitTransactionCommitsTheOrderAndTheStockTogether` |
 | When the last write fails, the explicit transaction rolls back the order, its lines, and the lamp decrement, and leaves no current transaction | `ExplicitTransactionRollsBackEveryWriteWhenOneFails` |
 | The operation refuses to run, and saves nothing, when the caller left other changes pending | `PlaceAsyncRefusesAContextWithOtherPendingChanges` |
-| The operation refuses to run inside a transaction the caller already opened | `PlaceAsyncRefusesToRunInsideACallersTransaction` |
-| A blank reference, no lines, a zero quantity, or a negative quantity is rejected before any write | `AnInvalidRequestIsRejectedBeforeAnyWrite` |
+| The operation refuses to run inside a transaction the caller already opened on the context | `PlaceAsyncRefusesToRunInsideACallersTransaction` |
+| The operation refuses to run inside an ambient `TransactionScope` | `PlaceAsyncRefusesToRunInsideAnAmbientTransaction` |
+| A null or blank reference, null or empty lines, a null line, a zero quantity, or a negative quantity is rejected with an `ArgumentException` before any write | `AnInvalidRequestIsRejectedBeforeAnyWrite` |
 | An unknown product fails on the order line's foreign key, and nothing is committed | `AnUnknownProductIsRejectedByTheForeignKeyAndRolledBack` |
 | Two lines for the same product that together exceed its stock roll back the whole order | `TwoLinesForOneProductCannotOverdrawItsStock` |
 | Placing the same order reference twice fails on the unique index, and stock is taken once | `ARepeatedReferenceFailsInsteadOfDuplicatingTheOrder` |
 | With a retrying strategy, a transaction begun outside the strategy makes `SaveChangesAsync` throw, and nothing is committed | `RetryingStrategyRejectsAManualTransactionOutsideIt` |
-| Inside the strategy, an injected fault after the first insert replays the whole transaction, and the result is committed once | `RetryingStrategyReplaysTheWholeTransaction` |
+| Inside the strategy, an injected fault after the first insert replays the whole transaction (the order is inserted twice, once per attempt), and the result is committed once | `RetryingStrategyReplaysTheWholeTransaction` |
 | The same replay without `ChangeTracker.Clear()` fails on SQLite, because the rolled-back order is still tracked with the key the retry receives | `ARetryThatKeepsTheFailedAttemptsEntitiesFails` |
 | Two atomic read-modify-write saves, arranged so that one reads stale data, lose one decrement | `AnAtomicSaveCanStillLoseAConcurrentUpdate` |
 | A set-based decrement under the same interleaving applies both decrements | `ASetBasedDecrementUsesTheRowsCurrentValue` |
@@ -263,11 +266,11 @@ The appendix contains eighteen test methods, one of them a theory with four case
 
 | Situation | What to use | Why |
 | --- | --- | --- |
-| Every change the invariant needs can be tracked and saved together, such as a parent with its children | One `SaveChangesAsync`, with no explicit transaction | With default settings on a relational provider, one save is already atomic. Wrapping it adds nothing to that guarantee, and it can lengthen lock duration, change savepoint and retry behavior, and invite later writes into the same commit |
+| Every change the invariant needs can be tracked and saved together, such as a parent with its children | One `SaveChangesAsync`, with no explicit transaction | With default settings on a relational provider, one save is already atomic. Wrapping it adds nothing to that guarantee and can lengthen locks |
 | Several writes share one local invariant and cannot honestly become one save, such as a tracked insert with a set-based update, or a save whose generated value the next write needs | One explicit transaction, owned by one operation, inside the execution strategy, around only those writes | It makes the writes commit or roll back together, and keeps the commit visible in one place |
 | Several saves that do not share an invariant | Separate saves | Wrapping them together only lengthens the transaction and couples unrelated failures |
 | A concurrent change could be overwritten | A concurrency token, a set-based update, or a deliberately chosen isolation level, tested on the production provider | Atomicity alone does not prevent lost updates |
-| The operation also calls another service, sends a message, or waits for a person | Commit local state, then perform the remote effect outside the transaction, with a recorded intent or reconciliation | A database rollback cannot undo a remote side effect, and a transaction should not stay open while something waits |
+| The operation also calls another service, sends a message, or waits for a person | Either commit local state and then perform the remote effect, or record the intent in the same local transaction as the state change and deliver it after the commit (an outbox), with reconciliation for the gap | A database rollback cannot undo a remote side effect, and a transaction should not stay open while something waits |
 
 ## Continue Deeper
 
@@ -284,13 +287,15 @@ The context lifetime table above assumed a scoped `DbContext`. [Your Dependency 
 - [DbContext lifetime, configuration, and initialization](https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/), in the EF Core documentation, describes a context as a short-lived unit of work and how ASP.NET Core scopes it.
 - [SQLite database provider limitations](https://learn.microsoft.com/en-us/ef/core/providers/sqlite/limitations), in the EF Core documentation, lists the SQLite provider's differences from other relational providers.
 
+Where this article attributes a statement to Microsoft's documentation, it paraphrases these pages as they read on December 16, 2026, apart from the short exception-message fragment quoted in the retry section.
+
 ---
 
 ## The Short Answer
 
 Start from the invariant, not from the API. If every change the invariant needs can be tracked and saved in one `SaveChangesAsync`, then with EF Core's default settings on a relational provider you already have a transaction; collapse separate saves into one rather than wrapping them. Two saves without an explicit transaction commit separately, and a failure in the second can leave the first committed, even on the same request-scoped context.
 
-Add an explicit transaction when one local invariant needs several writes that cannot become one save, such as an order insert and a set-based stock decrement. Keep it in one operation that owns the whole unit of work, cover only those writes, and run it inside the context's execution strategy so it still works, and is retried as a whole, when resiliency is enabled. In tests, check the committed outcome through a fresh context. Then remember what the transaction does not do: it does not stop a stale read from overwriting a concurrent change, it does not make anything happen exactly once, and it cannot undo an HTTP call, message, or notice that has already left the process.
+Add an explicit transaction when one local invariant needs several writes that cannot become one save, such as an order insert and a set-based stock decrement. Keep it in one operation that owns the whole unit of work and refuses a transaction it did not start, cover only those writes, and run it inside the context's execution strategy so it still works, and is retried as a whole, when resiliency is enabled. In tests, check the committed outcome through a fresh context. Then remember what the transaction does not do: it does not stop a stale read from overwriting a concurrent change, it does not make anything happen exactly once, and it cannot undo an HTTP call, message, or notice that has already left the process.
 
 ---
 
@@ -304,7 +309,7 @@ The sample has two projects: a class library with the model and the operations, 
 - The direct package references are `Microsoft.EntityFrameworkCore.Sqlite` 10.0.16, xUnit v3 4.0.4, `Microsoft.NET.Test.Sdk` 18.12.0, and `xunit.runner.visualstudio` 4.0.2. A `PackageReference` version is a minimum, not an exact pin; the recorded run restored each at that version, with `Microsoft.EntityFrameworkCore` and `Microsoft.Data.Sqlite.Core` 10.0.16 and `SQLitePCLRaw.bundle_e_sqlite3` 2.1.14 as transitive dependencies. The command used Microsoft.Testing.Platform, which `global.json` selects for `dotnet test` on the .NET 10 SDK; the two VSTest packages remain for Visual Studio Test Explorer compatibility.
 - `global.json` permits any .NET 10 SDK from feature band 10.0.100 onward rather than requiring the SDK used for the recorded run. A newer SDK can bring newer analyzers, so a warning that the recorded run did not report is possible.
 - Warnings treated as errors, with the `latest-recommended` .NET analyzers; both projects built without warnings.
-- The command `dotnet test --project Tests/OrderPlacement.Tests.csproj`, run from the folder that contains `global.json`, built both projects and reported 21 passing test cases (eighteen test methods, one of them a theory), with the same result on three consecutive runs on December 16, 2026.
+- The command `dotnet test --project Tests/OrderPlacement.Tests.csproj`, run from the folder that contains `global.json`, built both projects and reported 26 passing test cases (twenty test methods, one of them a theory), with the same result on three consecutive runs on December 16, 2026.
 - Each test creates its database in the system temporary folder and deletes it when the test ends. No database server is needed.
 - The sample depends on the packages listed in its project files and on their transitive dependencies. They are not part of this article's original code and remain under their own licenses.
 
@@ -366,6 +371,7 @@ The application project is a library because the tests call its operations direc
 `App/OrderPlacement.cs`:
 
 ```csharp
+using System.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -436,7 +442,10 @@ public sealed class UnknownProductException(int productId)
 public static class OrderWrites
 {
     // One save: the order, its lines, and the stock changes are all tracked
-    // changes, so one SaveChangesAsync applies them in one database transaction.
+    // changes, so with default settings one SaveChangesAsync applies them in one
+    // database transaction. The caller owns the context: this saves whatever else
+    // is pending on it, joins any transaction the caller opened, and after a
+    // failure leaves its changes tracked, so the caller should discard the context.
     public static async Task<int> PlaceWithOneSaveAsync(
         ShopContext db, OrderRequest request, CancellationToken cancellationToken)
     {
@@ -470,20 +479,25 @@ public static class OrderWrites
 
         // This operation owns the context's unit of work. It refuses to run if the
         // caller left other changes pending, because it would commit or discard them,
-        // or if a transaction is already open, because then the caller owns the commit.
+        // or if an EF Core or ambient (TransactionScope) transaction is already open,
+        // because then the caller, not this operation, would decide the commit.
         if (db.ChangeTracker.HasChanges())
         {
             throw new InvalidOperationException(
                 "PlaceAsync must start with no pending changes on the context.");
         }
 
-        if (db.Database.CurrentTransaction is not null)
+        if (db.Database.CurrentTransaction is not null || Transaction.Current is not null)
         {
             throw new InvalidOperationException(
                 "PlaceAsync must start its own transaction; one is already open.");
         }
 
         Validate(request);
+
+        // Copy the lines so that every attempt works from the same request, even if
+        // the caller's list changes while a retry is pending.
+        request = request with { Lines = [.. request.Lines] };
 
         // With a retrying execution strategy, everything inside this delegate is
         // replayed as one unit. Without one, the default strategy runs it once.
@@ -520,26 +534,38 @@ public static class OrderWrites
     internal static void Validate(OrderRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.Reference, nameof(request));
+
+        if (string.IsNullOrWhiteSpace(request.Reference))
+        {
+            throw new ArgumentException("OrderRequest.Reference is required.", nameof(request));
+        }
 
         if (request.Lines is not { Count: > 0 })
         {
-            throw new ArgumentException("An order needs at least one line.", nameof(request));
+            throw new ArgumentException("OrderRequest.Lines needs at least one line.", nameof(request));
+        }
+
+        if (request.Lines.Any(line => line is null))
+        {
+            throw new ArgumentException("OrderRequest.Lines contains a null line.", nameof(request));
         }
 
         if (request.Lines.Any(line => line.Quantity <= 0))
         {
-            throw new ArgumentException("Every line needs a positive quantity.", nameof(request));
+            throw new ArgumentException("Every line in OrderRequest.Lines needs a positive quantity.", nameof(request));
         }
     }
 
+    // Validates again, defensively, because the one-save operation and the
+    // tests call NewOrder directly. Lines are added in product order, so the
+    // foreign-key checks on product rows also run in a consistent order.
     internal static Order NewOrder(OrderRequest request)
     {
         Validate(request);
 
         var order = new Order { Reference = request.Reference };
 
-        foreach (LineRequest line in request.Lines)
+        foreach (LineRequest line in request.Lines.OrderBy(l => l.ProductId))
         {
             order.Lines.Add(new OrderLine { ProductId = line.ProductId, Quantity = line.Quantity });
         }
@@ -548,11 +574,13 @@ public static class OrderWrites
     }
 
     // The database computes OnHand - Quantity from the row's current value, and
-    // the CHECK constraint rejects a result below zero. ExecuteUpdateAsync sends
-    // each UPDATE now; it is not a tracked change, and without the caller's
-    // transaction each one commits on its own, so this method is not public.
-    // Products are updated in a consistent order (by ID), which reduces deadlock
-    // risk on databases that lock rows.
+    // the CHECK constraint rejects a result below zero. Each line sends its own
+    // UPDATE now; it is not a tracked change, and without the caller's
+    // transaction each one commits on its own. Keeping this method internal is a
+    // convention that limits callers, not an enforcement: code in this assembly
+    // could still call it without a transaction. Products are updated in a
+    // consistent order (by ID), a common way to reduce deadlock opportunities on
+    // databases that lock rows.
     internal static async Task ReserveStockAsync(
         ShopContext db, OrderRequest request, CancellationToken cancellationToken)
     {
@@ -640,7 +668,9 @@ public sealed class TestDatabase : IAsyncDisposable
     private readonly string _path =
         Path.Combine(Path.GetTempPath(), $"orders-{Guid.NewGuid():N}.db");
 
-    private string ConnectionString => $"Data Source={_path};Pooling=False";
+    // Foreign Keys=True makes foreign-key enforcement explicit rather than relying
+    // on how the bundled SQLite library was compiled.
+    private string ConnectionString => $"Data Source={_path};Pooling=False;Foreign Keys=True";
 
     public static async Task<TestDatabase> CreateAsync()
     {
@@ -701,7 +731,8 @@ public sealed class TestDatabase : IAsyncDisposable
 public sealed record Snapshot(
     int LampOnHand, int ShadeOnHand, IReadOnlyList<string> Orders, int Lines, int Products)
 {
-    // Exactly the seeded state: no orders, no lines, no extra products, stock untouched.
+    // The seeded state, as far as the snapshot records it: no orders, no lines,
+    // two products, and both stock counts unchanged.
     public bool IsUntouched =>
         LampOnHand == 5 && ShadeOnHand == 1 && Orders.Count == 0 && Lines == 0 && Products == 2;
 }
@@ -736,6 +767,25 @@ public sealed class RetryOnInjectedFault(ExecutionStrategyDependencies dependenc
 public sealed class FailFirstStockUpdate : DbCommandInterceptor
 {
     public int Failures { get; private set; }
+
+    // Counts attempts: each attempt of PlaceAsync inserts its order once.
+    public int OrderInserts { get; private set; }
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        if (command.CommandText.Contains("INSERT INTO \"Orders\"", StringComparison.Ordinal))
+        {
+            OrderInserts++;
+        }
+
+        return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+    }
 
     public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
         DbCommand command,
@@ -853,6 +903,7 @@ public static class BrokenOrderWrites
 `Tests/TransactionTests.cs`:
 
 ```csharp
+using System.Transactions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using OrderPlacement;
@@ -947,6 +998,29 @@ public sealed class TransactionTests
     }
 
     [Fact]
+    public async Task StockIsUpdatedInProductOrderNotRequestOrder()
+    {
+        await using TestDatabase database = await TestDatabase.CreateAsync();
+        await using (ShopContext db = database.NewContext())
+        {
+            // The shade line comes first in the request. Without a transaction, each
+            // UPDATE commits alone, so what committed shows the order they ran in.
+            var shadeFirst = new OrderRequest(
+                "ORD-1007",
+                [new LineRequest(TestDatabase.ShadeId, 2), new LineRequest(TestDatabase.LampId, 2)]);
+
+            SqliteException failure = await Assert.ThrowsAsync<SqliteException>(
+                () => BrokenOrderWrites.PlaceWithoutTransactionAsync(db, shadeFirst, Ct));
+            AssertStockConstraintFailed(failure);
+        }
+
+        // The lamp (ID 1) was updated before the failing shade (ID 2).
+        Snapshot committed = await database.ReadCommittedAsync();
+        Assert.Equal(3, committed.LampOnHand);
+        Assert.Equal(1, committed.ShadeOnHand);
+    }
+
+    [Fact]
     public async Task ExplicitTransactionCommitsTheOrderAndTheStockTogether()
     {
         await using TestDatabase database = await TestDatabase.CreateAsync();
@@ -1008,17 +1082,38 @@ public sealed class TransactionTests
         Assert.True((await database.ReadCommittedAsync()).IsUntouched);
     }
 
+    [Fact]
+    public async Task PlaceAsyncRefusesToRunInsideAnAmbientTransaction()
+    {
+        await using TestDatabase database = await TestDatabase.CreateAsync();
+        await using (ShopContext db = database.NewContext())
+        {
+            using var scope = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => OrderWrites.PlaceAsync(db, Requests.Fits(), Ct));
+        }
+
+        Assert.True((await database.ReadCommittedAsync()).IsUntouched);
+    }
+
     [Theory]
+    [InlineData("null reference")]
     [InlineData("blank reference")]
+    [InlineData("null lines")]
     [InlineData("no lines")]
+    [InlineData("null line")]
     [InlineData("zero quantity")]
     [InlineData("negative quantity")]
     public async Task AnInvalidRequestIsRejectedBeforeAnyWrite(string problem)
     {
         OrderRequest request = problem switch
         {
+            "null reference" => new(null!, [new LineRequest(TestDatabase.LampId, 1)]),
             "blank reference" => new(" ", [new LineRequest(TestDatabase.LampId, 1)]),
+            "null lines" => new("ORD-1003", null!),
             "no lines" => new("ORD-1003", []),
+            "null line" => new("ORD-1003", [null!]),
             "zero quantity" => new("ORD-1003", [new LineRequest(TestDatabase.LampId, 0)]),
             _ => new("ORD-1003", [new LineRequest(TestDatabase.LampId, -1)]),
         };
@@ -1026,8 +1121,10 @@ public sealed class TransactionTests
         await using TestDatabase database = await TestDatabase.CreateAsync();
         await using (ShopContext db = database.NewContext())
         {
-            await Assert.ThrowsAnyAsync<ArgumentException>(
+            ArgumentException failure = await Assert.ThrowsAsync<ArgumentException>(
                 () => OrderWrites.PlaceAsync(db, request, Ct));
+            Assert.Equal("request", failure.ParamName);
+            Assert.Contains("OrderRequest.", failure.Message, StringComparison.Ordinal);
         }
 
         Assert.True((await database.ReadCommittedAsync()).IsUntouched);
@@ -1130,6 +1227,7 @@ public sealed class TransactionTests
         // The first attempt saved the order, failed on the stock update, and rolled
         // back. The second attempt ran the whole delegate again and committed once.
         Assert.Equal(1, fault.Failures);
+        Assert.Equal(2, fault.OrderInserts);
         Snapshot committed = await database.ReadCommittedAsync();
         Assert.Equal(["ORD-1001"], committed.Orders);
         Assert.Equal(2, committed.Lines);
