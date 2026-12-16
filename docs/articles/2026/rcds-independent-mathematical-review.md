@@ -12,15 +12,17 @@ x_hashtags:
 
 # Can You Independently Check a Mathematical Claim? An Open Call for RCDS Review
 
-**Pattern classification:** General learning material
+**Learning objective:** Distinguish a mathematical argument, a finite computational check, and independent human review, then document a bounded review with traceable evidence and limitations.
 
-**Publication type:** Community review request
+**Pattern classification:** General learning material
 
 **Difficulty:** Advanced (mathematical scopes); intermediate (research-record and reproducibility scopes)
 
 **Prerequisites:** The mathematical background depends on the scope selected. Familiarity with mathematical proof checking, functional analysis, linear algebra, category theory, or reproducible research may be useful. No prior knowledge of RCDS, AsiBackbone packages, or the Learning curriculum is required.
 
-**Request status:** Approved for publication by the maintainer under [Learning issue #578](https://github.com/AsiBackbone/Learning/issues/578). This page invites review of a public repository outside the AsiBackbone organization; publishing the request in Learning does not endorse any research result or describe it as verified. The earlier, narrower [RCDS-005 review request](../../getting-started/rcds-005-independent-review-request.md) remains published unchanged.
+**Publication type:** Community review request
+
+**Publication record:** [Learning issue #578](https://github.com/AsiBackbone/Learning/issues/578) tracks this broader invitation and its maintainer publication decision. This page invites review of a public repository outside the AsiBackbone organization; publishing the request in Learning does not endorse any research result or describe it as verified. The earlier, narrower [RCDS-005 review request](../../getting-started/rcds-005-independent-review-request.md) retains its original URL and pinned review snapshot.
 
 **By:** Christopher D. Cavell · [ORCID 0009-0002-2113-0245](https://orcid.org/0009-0002-2113-0245)
 
@@ -125,7 +127,7 @@ An isomorphism to one's image under $P$ does not automatically establish an init
 ## How to participate
 
 1. Choose an investigation and a scope you are qualified to assess.
-2. Read the [fixed release-preparation snapshot at commit `b3888e3`](https://github.com/cdcavell/RCDS/tree/b3888e3579cf18a0f4431249deea59cbf2dccf61), associated with `v0.0.0-alpha-4`, or the current record if subsequent corrections are relevant. Always specify the exact commit you actually reviewed. Earlier review records named other snapshots: the [RCDS-005 request](../../getting-started/rcds-005-independent-review-request.md) pins commit `c8e53ee`, and the RCDS-006 record names commit `65f81dc`. Any of those commits is a valid review subject, provided the report names it.
+2. Read the [fixed release-preparation snapshot at commit `b3888e3`](https://github.com/cdcavell/RCDS/tree/b3888e3579cf18a0f4431249deea59cbf2dccf61), associated with `v0.0.0-alpha-4`, or the current record if subsequent corrections are relevant. Always specify the exact commit you actually reviewed. Earlier review records name investigation-specific snapshots: the [RCDS-005 request](../../getting-started/rcds-005-independent-review-request.md) pins commit `c8e53ee` for RCDS-005, and [RCDS-006 issue #89](https://github.com/cdcavell/RCDS/issues/89) names commit `65f81dc` for RCDS-006. These are valid historical review subjects for their respective investigations; a report must not imply that it covers later revisions or investigations absent from that snapshot.
 3. Reconstruct the argument, check assumptions and source locators, or reproduce finite checks as applicable. Describe exactly what was checked.
 4. Post the review report or a link to it in the corresponding RCDS tracking issue. Please identify the outcome and limitations, not just whether the text looks plausible.
 
@@ -150,7 +152,7 @@ AI assistance used, if any:
 Follow-up or independent recheck needed:
 ```
 
-A review may support, qualify, or refute a result. Negative findings, counterexamples, corrected proofs, unresolved limitations, and accurately scoped positive assessments are all useful outcomes. A review of one part does not establish correctness of the entire record.
+A review may support, qualify, or refute a result. Negative findings, counterexamples, corrected proofs, unresolved limitations, and accurately scoped positive assessments are all useful outcomes. A review of one part does not establish correctness of the entire record. Partial contributions are welcome; the corresponding RCDS tracking issue defines the independent coverage required for closure, and must remain open if that coverage is incomplete.
 
 Review reports and any resulting corrections should be linked from the authoritative investigation records, preserving the original arguments and their revision history. Substantive corrections may require further independent scrutiny.
 
@@ -158,16 +160,19 @@ Review reports and any resulting corrections should be linked from the authorita
 
 The project provides a local C# Interactive Laboratory for all three investigations. It can help a reviewer inspect finite inputs, outputs, edge cases, and reproducibility details without requiring installation of any AsiBackbone package.
 
-From a local clone of [cdcavell/RCDS](https://github.com/cdcavell/RCDS), with the SDK specified in the repository's `global.json`:
+To reproduce the common three-investigation snapshot, start with a fresh clone of [cdcavell/RCDS](https://github.com/cdcavell/RCDS) and install the SDK specified in that checkout's `global.json`. The following commands select the immutable review commit before running the laboratory:
 
 ```powershell
+git clone https://github.com/cdcavell/RCDS.git
+cd RCDS
+git switch --detach b3888e3579cf18a0f4431249deea59cbf2dccf61
 dotnet restore --locked-mode
 dotnet run --project src/RCDS.Web --launch-profile https
 ```
 
-Open `https://localhost:7209/Laboratory` using the shipped HTTPS development launch profile. If the browser rejects the local certificate, trust the ASP.NET Core development certificate with `dotnet dev-certs https --trust`, or omit `--launch-profile https` and open `http://localhost:5195/Laboratory`. No laboratory sign-in is required. Use nonsensitive example inputs; query values can appear in browser history or logs. The [project website laboratory section](https://cdcavell.github.io/RCDS/#laboratory) and [software laboratory documentation](https://github.com/cdcavell/RCDS/blob/main/docs/software-laboratory.md) describe the bounds and limits. GitHub Pages hosts documentation, not the interactive ASP.NET Core calculators.
+Open `https://localhost:7209/Laboratory` using the shipped HTTPS development launch profile. If the browser rejects the local certificate, trust the ASP.NET Core development certificate with `dotnet dev-certs https --trust`, or run `dotnet run --project src/RCDS.Web --launch-profile http` and open `http://localhost:5195/Laboratory`. No laboratory sign-in is required. Use nonsensitive example inputs; query values can appear in browser history or logs. The [project website laboratory section](https://cdcavell.github.io/RCDS/#laboratory) and [software laboratory documentation](https://github.com/cdcavell/RCDS/blob/main/docs/software-laboratory.md) describe the bounds and limits. GitHub Pages hosts documentation, not the interactive ASP.NET Core calculators.
 
-Running finite checks is optional for a reviewer examining a mathematical proof. Successful computation does not prove an infinite-dimensional statement or a universal property.
+If you use another checkout, record the actual commit alongside the computational results. Earlier snapshots may not contain all three explorers. Running finite checks is optional for a reviewer examining a mathematical proof. Successful computation does not prove an infinite-dimensional statement or a universal property.
 
 ## What this invitation does not claim
 
@@ -193,4 +198,4 @@ Thank you for considering an independent contribution. A careful correction is j
 
 ---
 
-**AI assistance:** Prepared with OpenAI ChatGPT assistance at Christopher D. Cavell's request; Anthropic Claude checked its links and RCDS references against the cited commit and prepared it for publication. The maintainer is responsible for review and publication. The drafting of this invitation is not an independent mathematical review of any RCDS investigation.
+**AI assistance:** Prepared with OpenAI ChatGPT assistance at Christopher D. Cavell's request; Anthropic Claude checked its links and RCDS references against the cited commit and prepared it for publication; OpenAI ChatGPT then reviewed the proposed publication and clarified its approval, review-snapshot, and reproduction guidance. The maintainer is responsible for review and publication. The drafting of this invitation is not an independent mathematical review of any RCDS investigation.
