@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "account": "jackdaw-patio",
-  "cursorSha": "864f87112f31078b54a8579f75f2d181c98770cd",
+  "cursorSha": "75acd1e5179125e61efeb072f6d79825c2263f6c",
   "receipts": {
     "https://asibackbone.github.io/Learning/articles/2026/validate-ai-tool-call-before-execution.html": {
       "sourceBlobSha": "95c90751f6ee686961e8c82e83f857598838e6a6",
@@ -162,6 +162,11 @@
       "sourceBlobSha": "30da72188e9eba9028c7a3e9a6f521a559e4ca57",
       "postId": "2132205975935332641",
       "postedAtUtc": "2026-12-13T20:08:13.9490224+00:00"
+    },
+    "https://asibackbone.github.io/Learning/articles/2026/when-explicit-ef-core-transaction-needed.html": {
+      "sourceBlobSha": "6558f76a700c8249e37958c9a81ee805f562c36d",
+      "postId": "2133169323019472958",
+      "postedAtUtc": "2026-12-16T11:56:13.80085+00:00"
     }
   },
   "deferredPublications": {}
