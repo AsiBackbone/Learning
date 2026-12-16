@@ -1586,6 +1586,7 @@ The purpose is narrower:
 
 ## Related Content
 
+- [Do You Need an Explicit EF Core Transaction for This Save?](../articles/2026/when-explicit-ef-core-transaction-needed.md), a standalone article that works one order-and-stock save from a single `SaveChangesAsync` to the smallest explicit transaction, with SQLite tests that read committed state through a fresh context
 - [Centralized Error Handling and Problem Details](centralized-error-handling-and-problem-details.md) — keep expected persistence outcomes distinct from unexpected application failures and map safe public errors at the host boundary.
 - [Build a Governed API Operation lab](../labs/build-a-governed-api-operation.md) — assemble authorization, governance, scoped authority, host-owned execution, and decision receipt inside an ASP.NET Core operation.
 - [Decision Receipts and Acknowledgment](../tutorials/decision-receipts-and-acknowledgment.md) — review why governance evidence may need durable storage beyond ordinary logs.

@@ -1,5 +1,7 @@
 - name: Articles
   href: index.md
+- name: Do You Need an Explicit EF Core Transaction for This Save?
+  href: 2026/when-explicit-ef-core-transaction-needed.md
 - name: Stop Logging Entire Request Objects to Debug One Failure
   href: 2026/stop-logging-entire-request-objects.md
 - name: Catch Broken ASP.NET Core Configuration Before the First Request
