@@ -168,9 +168,9 @@ The goal is to make the reasoning visible—not to prove that one framework or a
 
 The [2026-12-06 implementation-currentness review](getting-started/implementation-currentness-review-2026-12-06.md) retains the deliberately reviewed **teaching snapshots** AsiBackbone `v7.0.0` and NCAT `v2.11.2`, after examining published releases AsiBackbone `v7.5.7` and NCAT `v2.11.13`, with ReferenceApplication `v1.0.5` as current integration evidence. These are **not** recommendations to install older packages in new production applications. For current implementation releases and migration guidance, use the [AsiBackbone releases](https://github.com/AsiBackbone/AsiBackbone/releases/latest) and [NCAT releases](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/latest). The [compatibility/API boundary](getting-started/asibackbone-7-api-boundary.md) documents the selected teaching contracts. Recent publications include:
 
+- [Can You Independently Check a Mathematical Claim? An Open Call for RCDS Review](articles/2026/rcds-independent-mathematical-review.md)
 - [Do You Need an Explicit EF Core Transaction for This Save?](articles/2026/when-explicit-ef-core-transaction-needed.md)
 - [Stop Logging Entire Request Objects to Debug One Failure](articles/2026/stop-logging-entire-request-objects.md)
-- [Catch Broken ASP.NET Core Configuration Before the First Request](articles/2026/validate-aspnet-core-configuration-before-first-request.md)
 
 New publications are announced in the [RSS feed](https://asibackbone.github.io/Learning/feed.xml).
 
