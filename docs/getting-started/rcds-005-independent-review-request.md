@@ -24,6 +24,8 @@ x_question: "Which scope can you independently check?"
 
 **Request status:** Approved by the maintainer in [AsiBackbone Organization Discussion #89](https://github.com/orgs/AsiBackbone/discussions/89). This page invites review of a public repository outside the AsiBackbone organization; publishing the request in Learning does not endorse the research result or describe it as verified.
 
+**Broader request:** RCDS-006 and RCDS-003 are now also open for independent review. [Can You Independently Check a Mathematical Claim? An Open Call for RCDS Review](../articles/2026/rcds-independent-mathematical-review.md) covers all three investigations; this page remains the RCDS-005 request and its pinned snapshot is unchanged.
+
 **Project:** [cdcavell/RCDS on GitHub](https://github.com/cdcavell/RCDS) · [RCDS project site](https://cdcavell.github.io/RCDS/)
 
 ## What RCDS-005 Is

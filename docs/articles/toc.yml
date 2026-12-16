@@ -1,5 +1,7 @@
 - name: Articles
   href: index.md
+- name: "Can You Independently Check a Mathematical Claim? An Open Call for RCDS Review"
+  href: 2026/rcds-independent-mathematical-review.md
 - name: Do You Need an Explicit EF Core Transaction for This Save?
   href: 2026/when-explicit-ef-core-transaction-needed.md
 - name: Stop Logging Entire Request Objects to Debug One Failure
