@@ -5,7 +5,7 @@ author: Christopher D. Cavell
 published: "2026-12-16"
 summary: An order and its lines are saved, stock is taken from the shelf count, and a developer wonders whether to add BeginTransactionAsync. On a relational provider, with EF Core's default transaction behavior and no transaction already open, one SaveChangesAsync applies all of its tracked changes atomically, so when the whole unit of work fits in one save, that save is the boundary. Two saves without an explicit transaction commit separately, and a failure in the second can leave the first committed. An explicit transaction is justified when one local invariant needs several writes that cannot become one save, such as a tracked insert and a set-based ExecuteUpdateAsync. Keep that transaction in one coordinating operation, run it inside the execution strategy so a retrying strategy can replay it as a whole, and verify the result in tests through a fresh context. Atomicity does not prevent lost updates, and a database rollback does not undo an HTTP call or a message that has already left the process.
 feed: true
-x_post: By default, with no wider transaction open, one SaveChangesAsync is already atomic on a relational provider. Add BeginTransactionAsync only when one invariant spans several writes.
+x_post: By default, with no wider transaction, one SaveChangesAsync is atomic on a relational provider. Add a transaction only when an invariant spans writes.
 x_hashtags:
   - DotNet
 x_question: "Where does your unit of work end?"
