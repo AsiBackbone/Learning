@@ -30,7 +30,7 @@ x_question: "Which scope can you independently check?"
 
 ## What RCDS-005 Is
 
-[RCDS](https://github.com/cdcavell/RCDS) is an open mathematical and computational research laboratory concerned with recursive structures, causality, differentiability, structural invariance, observational horizons, and relational time. The repository treats connections among those topics as research motivations rather than established results. RCDS-005, **Ordered Hilbert-space unfolding**, is its current bounded mathematical investigation and a gatekeeper for deciding whether this specimen informs later work.
+[RCDS](https://github.com/cdcavell/RCDS) is an open mathematical and computational research laboratory concerned with recursive structures, causality, differentiability, structural invariance, observational horizons, and relational time. The repository treats connections among those topics as research motivations rather than established results. RCDS-005, **Ordered Hilbert-space unfolding**, was the first bounded investigation and served as a gatekeeper at the review snapshot below. It remains open for independent review, but the [maintainer decision recorded on December 15, 2026](https://github.com/cdcavell/RCDS/blob/b3888e3579cf18a0f4431249deea59cbf2dccf61/RESEARCH_STATUS.md#current-priority) allows bounded work on other investigations to proceed separately. The recorded outcomes and evidence status below describe the earlier snapshot, not the current state of the wider programme.
 
 RCDS-005 asks whether separating the even and odd coordinates of a real square-summable sequence gives a smooth order isomorphism, which parts of that answer depend on the chosen norm and order, and what finite computation can and cannot test.
 
