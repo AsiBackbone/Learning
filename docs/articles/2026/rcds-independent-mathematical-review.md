@@ -22,7 +22,7 @@ x_hashtags:
 
 **Publication type:** Community review request
 
-**Publication record:** [Learning issue #578](https://github.com/AsiBackbone/Learning/issues/578) tracks this broader invitation and its maintainer publication decision. This page invites review of a public repository outside the AsiBackbone organization; publishing the request in Learning does not endorse any research result or describe it as verified. The earlier, narrower [RCDS-005 review request](../../getting-started/rcds-005-independent-review-request.md) retains its original URL and pinned review snapshot.
+**Request status:** Approved for publication by the maintainer, as recorded in [Learning issue #578](https://github.com/AsiBackbone/Learning/issues/578#issuecomment-7783855821). This page invites review of a public repository outside the AsiBackbone organization; publishing the request in Learning does not endorse any research result or describe it as verified. The earlier, narrower [RCDS-005 review request](../../getting-started/rcds-005-independent-review-request.md) retains its original URL and pinned review snapshot.
 
 **By:** Christopher D. Cavell · [ORCID 0009-0002-2113-0245](https://orcid.org/0009-0002-2113-0245)
 
