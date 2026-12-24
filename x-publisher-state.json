@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "account": "jackdaw-patio",
-  "cursorSha": "d57cc5b4fe97a3a1529b985070ced9dc3767a2be",
+  "cursorSha": "0706529e67e2194c38106cc209b04c07d2117e76",
   "receipts": {
     "https://asibackbone.github.io/Learning/articles/2026/validate-ai-tool-call-before-execution.html": {
       "sourceBlobSha": "95c90751f6ee686961e8c82e83f857598838e6a6",
@@ -172,6 +172,11 @@
       "sourceBlobSha": "35934a158e73945a282d7774504af3475d813e6b",
       "postId": "2133292758374977840",
       "postedAtUtc": "2026-12-16T20:06:43.0691334+00:00"
+    },
+    "https://asibackbone.github.io/Learning/articles/2026/ef-core-inmemory-test-what-it-proves.html": {
+      "sourceBlobSha": "afcb857e26582f4e19cde1930e9ad4a09651c9c0",
+      "postId": "2136076676345831763",
+      "postedAtUtc": "2026-12-24T12:29:00.8454871+00:00"
     }
   },
   "deferredPublications": {}
