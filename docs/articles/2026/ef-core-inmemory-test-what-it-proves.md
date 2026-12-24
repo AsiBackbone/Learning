@@ -3,7 +3,7 @@ title: Your EF Core InMemory Test Passed. What Did It Prove?
 description: An EF Core InMemory test can pass on a write your database would reject. Choose the test environment from the rule being tested, and know its limits.
 author: Christopher D. Cavell
 published: "2026-12-24"
-summary: A repository test saves a registration, reads it back, and passes on the EF Core InMemory provider, although the workshop it refers to does not exist. The provider is not a relational database, so it never checked the foreign key. Run the same steps on SQLite, on a connection kept open for the whole test, and the database rejects the write. SQLite only answers for SQLite, though. It stores a badge name longer than the configured limit, which PostgreSQL refuses. Choose the test environment from the rule you are testing. Application rules need no database, relational rules need a relational one, and behavior that belongs to the deployed provider needs that provider. Then say what each passing test proved and what is still untested.
+summary: A repository test saves a registration, reads it back, and passes on the EF Core InMemory provider, although the workshop it refers to does not exist. The provider is not a relational database, so it never checked the foreign key. Run the same steps on SQLite, on a connection kept open for the whole test, and the database rejects the write. SQLite only answers for SQLite, though. It stores a badge name of forty-one letters despite a configured limit of forty, and PostgreSQL refuses the same name. Choose the test environment from the rule you are testing. Application rules need no database, relational rules need a relational one, and behavior that belongs to the deployed provider needs that provider. Then say what each passing test proved and what is still untested.
 feed: true
 x_post: EF Core InMemory can save an entity whose foreign key points at nothing. If a database enforces the rule, test the rule on a database that enforces it.
 x_hashtags:
@@ -21,7 +21,7 @@ x_question: "Which rule do your tests assume?"
 
 **Sample scope:** The sample uses EF Core 10, a long-term support release, with three providers: `Microsoft.EntityFrameworkCore.InMemory`, SQLite running in memory, and PostgreSQL 16 through Npgsql. PostgreSQL stands in for "the database you deploy". If you deploy something else, run the same kind of test there, because the results shown here for PostgreSQL are not evidence about it. Rerun the tests before carrying the results to another major version of EF Core. The workshops, registrations, and names are fictional.
 
-**Verification:** The code in the [appendix](#appendix-complete-code) was compiled and run on .NET 10 on December 24, 2026. All seventeen cases in the main test project and all three PostgreSQL tests passed on three consecutive runs; the appendix records the [environment and commands](#environment-used-for-verification). Two checks were made by temporarily changing the sample, and the article says where: removing the foreign key from the model, and turning off SQLite's foreign-key enforcement. Statements attributed to documentation reflect those pages when they were consulted for this article and, unless a named test covers them, were not separately tested.
+**Verification:** The code in the [appendix](#appendix-complete-code) was compiled and run on .NET 10 on December 24, 2026. All seventeen cases in the main test project and all three PostgreSQL tests passed on three consecutive runs of the unmodified sample; the appendix records the [environment and commands](#environment-used-for-verification). Two further checks were made by temporarily changing the sample, and the article says where: removing the foreign key from the model, and turning off SQLite's foreign-key enforcement. Statements attributed to documentation reflect those pages when they were consulted for this article and, unless a named test covers them, were not separately tested.
 
 **License:** Original prose is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), and original code examples are additionally offered under the [MIT License](https://opensource.org/license/mit), as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md). Third-party material, where identified, remains under its original license.
 
@@ -76,7 +76,7 @@ public async Task AddSavesTheRegistration()
 
 Nobody created workshop 42.
 
-A second test, `TheSavedRegistrationBelongsToNoWorkshop`, makes that explicit: after the same steps there is one registration and no workshops at all. In production, a request for a workshop that was deleted a moment ago would fail on the foreign key and, if nobody had planned for it, surface as an unhandled exception. The test suite gave no hint, because its setup had been doing the forbidden thing all along.
+A second test, `TheSavedRegistrationBelongsToNoWorkshop`, makes that explicit: after the same steps there is one registration and no workshops at all. In production, if a workshop was deleted a moment ago, the database would reject the registration because of the foreign key. Unless the application handles that rejection, it surfaces as an unhandled exception. The test suite gave no hint, because its setup had been doing the forbidden thing all along.
 
 The test did prove something. The store maps its arguments to the right properties, and the InMemory provider keeps the resulting entity for a later context to read. It did not prove that a relational database would accept the row. With the `HasForeignKey` line removed from the model, `AddSavesTheRegistration` still passes. **A test that passes with and without a rule is not testing that rule.**
 
@@ -154,7 +154,7 @@ public sealed class SqliteDatabase : IAsyncDisposable
 
 ### Give each test its own database
 
-Each test creates its own `SqliteDatabase`. Two open connections to a private `:memory:` database, as used here, are two separate databases, as `TwoOpenConnectionsAreTwoDatabases` shows, so tests can run in any order or in parallel without seeing each other's rows. (SQLite also has a named, shared-cache form of in-memory database that several connections can share. Tests that use it need their own names.) Disposing the connection is the cleanup.
+Each test creates its own `SqliteDatabase`. Each plain `:memory:` connection gets its own private database, as `TwoOpenConnectionsAreTwoDatabases` shows, so separate tests can run in any order or in parallel without seeing each other's rows. (SQLite also has a named, shared-cache form of in-memory database that several connections can share. Tests that use it need their own names.) Disposing the connection is the cleanup. Within one test, though, use the contexts one at a time, because they share a single connection.
 
 The InMemory provider works the other way: contexts that use the same database *name* share data, as long as they also share EF Core's internal service provider, which contexts with the same kind of configuration normally do, or are given the same `InMemoryDatabaseRoot`. `TheSameNameIsTheSameDatabase` shows a second context finding a row that the first one saved. If two tests hard-code one name, one can pass or fail because of the other. That is why the InMemory tests here use a new GUID in each name.
 
@@ -174,15 +174,15 @@ registration.Property(r => r.BadgeName).HasMaxLength(40);
 
 `ABadgeNameOverTheLimitIsStoredBySqlite` registers a name made of forty-one `A` characters. SQLite stores all forty-one. This is not a bug. EF Core [does not validate maximum length](https://learn.microsoft.com/en-us/ef/core/modeling/entity-properties) before passing data to the provider, and its SQLite provider creates the column as plain `TEXT`, so the limit never reaches the database. Declaring the column as `VARCHAR(40)` would not help, because SQLite [ignores the number in such a type](https://www.sqlite.org/datatype3.html).
 
-On PostgreSQL, the same model creates a `character varying(40)` column. `AddRejectsABadgeNameOverTheLimit` runs the same call against a real PostgreSQL 16 server. The save fails with SQLSTATE `22001`, the code for a string that is too long, and nothing is stored. `AddStoresABadgeNameAtTheLimit` shows that forty characters are accepted, so the limit is exactly where the model puts it. PostgreSQL has [one exception](https://www.postgresql.org/docs/16/datatype-character.html): if the excess characters are all spaces, it truncates them instead of failing.
+On PostgreSQL, the same model creates a `character varying(40)` column. `AddRejectsABadgeNameOverTheLimit` runs the same call against a real PostgreSQL 16 server. The save fails with SQLSTATE `22001`, the code for a string that is too long, and nothing is stored. `AddStoresABadgeNameAtTheLimit` shows that forty characters are accepted, so the limit is exactly where the model puts it. Both tests also check the column type in the script that EF Core generates from the model; the inserts show what each database does with it. PostgreSQL has [one exception](https://www.postgresql.org/docs/16/datatype-character.html): if the excess characters are all spaces, it truncates them instead of failing.
 
 **Same store, same model, two relational databases, opposite results.** SQLite gave good evidence about the foreign key and none about the length limit.
 
-The limit in the model is also not input validation. If a badge name must never exceed forty characters, check it in your code as well, where you can return a clear message. That check is then an application rule, and a unit test can cover it.
+The limit in the model is also not input validation. If a badge name must never exceed forty characters, check it in your code as well, where you can return a clear message. That check is then an application rule, and a unit test can cover it. The sample leaves the check out so that the database's behavior is visible. If you add one, decide what counts as a character: .NET's `string.Length` counts UTF-16 code units, so an emoji can count as two, while PostgreSQL counts characters. The names in these tests use only ASCII letters, where the two agree.
 
 The length limit is only the easiest difference to demonstrate. Others include:
 
-- **Query translation and comparison.** The testing guide above notes that SQL Server's default string comparison is case-insensitive while SQLite's is case-sensitive, so the same LINQ equality filter can return different rows. Some queries that work on one provider are not supported on another.
+- **Query translation and comparison.** The testing guide above notes that with default collations, string equality is case-insensitive on SQL Server and case-sensitive on SQLite, so the same LINQ equality filter can return different rows. Some queries that work on one provider are not supported on another.
 - **Concurrency.** SQLite does not support [database-generated concurrency tokens](https://learn.microsoft.com/en-us/ef/core/providers/sqlite/limitations) such as SQL Server's `rowversion`. Isolation, locking, and deadlocks belong to each engine, and tests that share one connection cannot exercise them.
 - **Migrations.** Every database in the sample is built with `EnsureCreatedAsync`, which creates tables from the model without running migrations. SQLite also performs several schema changes by rebuilding the table. A passing test here says nothing about whether your migrations apply to your production database.
 
@@ -196,7 +196,7 @@ Ask **who enforces the rule**, then test it where the enforcer is present:
 | --- | --- | --- | --- |
 | Registration closes on the first day of the workshop | Your code | A plain unit test, with a hand-written stub for the store if needed | That anything can be stored |
 | A registration needs an existing workshop; a rollback undoes a save | A relational database | SQLite in memory, or the deployed provider | That another provider treats lengths, comparisons, or locks the same way |
-| Column limits, provider-specific queries, native concurrency tokens, locking, and migrations | The database you deploy | That database, with matching engine and provider versions and relevant settings, such as collation | Behavior under production data and load |
+| Column limits, provider-specific queries, native concurrency tokens, locking, and migrations | The database you deploy | That database, with matching engine and provider versions and relevant settings, such as collation; for migrations, a database built by applying them | Behavior under production data and load |
 
 The first row is where most small tests should stay. The closing rule compares two dates:
 
@@ -208,7 +208,7 @@ Its tests use no `DbContext` and no provider. `AClosedWorkshopNeverReachesTheSto
 
 The table is not a ladder that every rule must climb. If your team can easily run the deployed database in tests, you can use it for the second row as well and skip SQLite. Microsoft's guidance recommends good coverage against the actual production database system and suggests starting there. SQLite is useful when you want fast relational feedback with nothing to install, as long as you remember which engine answered.
 
-Nor does the third row require containers. The sample reads a connection string and does not care whether the server is a local installation, a CI service, or a container. A container is a convenient way to start a database. What makes the test valid is that the right engine evaluated the rule.
+Nor does the third row require containers. The sample reads a connection string and does not care whether the server is a local installation, a CI service, or a container. A container is a convenient way to start a database. What makes the test valid is that the right engine, at the right version and with the relevant settings, evaluated the rule.
 
 One detail matters whichever way you run it: when the connection string is missing or blank, the PostgreSQL tests **fail** with a message that says what to set. A silent skip would show a green run in which the rule was never tested. If you choose to leave these tests out of a quick local run, do it visibly, by not running that project, and make sure CI does run it.
 
@@ -217,8 +217,8 @@ One detail matters whichever way you run it: when the connection string is missi
 | Test | Proves | Still untested |
 | --- | --- | --- |
 | `RegistrationClosesOnTheFirstDay`, `AClosedWorkshopNeverReachesTheStore`, `AnOpenWorkshopIsSentToTheStoreOnce` | The closing rule, and that the service calls the store only when registration is open | Everything about storage |
-| `AddSavesTheRegistration` (InMemory) | The store maps its arguments and saves an entity | Every relational rule, including the foreign key it breaks |
-| `TheSavedRegistrationBelongsToNoWorkshop`, `BeginningATransactionThrowsByDefault`, `WithTheWarningIgnoredRollbackUndoesNothing`, `TheSameNameIsTheSameDatabase` | What this version of the InMemory provider does not enforce, and how it shares data | How any relational database behaves |
+| `AddSavesTheRegistration` (InMemory) | The store maps its arguments to the right properties, and a later context can read the entity back | Every relational rule, including the foreign key it breaks |
+| `TheSavedRegistrationBelongsToNoWorkshop`, `BeginningATransactionThrowsByDefault`, `WithTheWarningIgnoredRollbackUndoesNothing`, `TheSameNameIsTheSameDatabase` | How this version of the InMemory provider treats foreign keys, transactions, and shared names | How any relational database behaves |
 | `AddRejectsAnUnknownWorkshopAndStoresNothing`, `AddStoresARegistrationForAnExistingWorkshop`, `RollbackRemovesTheSavedWorkshop` (SQLite) | The mapped foreign key rejects an orphan, a valid row is stored, and rollback works, on SQLite | The same rules on another provider |
 | `TheFailedContextStillHoldsTheRejectedRegistration`, `WithoutAnOpenConnectionTheSchemaDisappears`, `TwoOpenConnectionsAreTwoDatabases` | The test setup itself: fresh contexts, connection lifetime, and isolation | Application behavior |
 | `ABadgeNameOverTheLimitIsStoredBySqlite` | SQLite does not enforce the configured length | Whether production does |
@@ -240,7 +240,7 @@ One detail matters whichever way you run it: when the connection string is missi
 - [SQLite database provider limitations](https://learn.microsoft.com/en-us/ef/core/providers/sqlite/limitations), in the EF Core documentation, lists the modeling, query, and migration differences.
 - [Character types](https://www.postgresql.org/docs/16/datatype-character.html), in the PostgreSQL 16 documentation, describes the error for a string longer than its column and the exception for trailing spaces.
 
-The article quotes one sentence from Microsoft's EF Core documentation, which is licensed under [CC BY 4.0](https://github.com/dotnet/EntityFramework.Docs/blob/main/LICENSE). Everything else attributed to these pages is paraphrased.
+The passage in quotation marks about the InMemory provider is from "Choosing a testing strategy" by Microsoft, licensed under [CC BY 4.0](https://github.com/dotnet/EntityFramework.Docs/blob/main/LICENSE) and quoted without changes. Other documentation claims in this article are paraphrased.
 
 ---
 
@@ -271,10 +271,10 @@ From the folder that contains `global.json`, the main tests need nothing else in
 dotnet test --project Tests/Workshops.Tests.csproj
 ```
 
-They reported 17 passing cases, from fifteen test methods, one of them a theory with three cases. The PostgreSQL tests need a disposable server and a role that may create databases (`CREATEDB`) and needs nothing broader. Do not point them at a server you care about. Each test creates a uniquely named database and drops only that one afterward. If a run is interrupted, or creating or dropping the database fails, a `workshops_*` database can be left behind for you to remove:
+They reported 17 passing cases, from fifteen test methods, one of them a theory with three cases. The PostgreSQL tests need a disposable server and a dedicated role that can create databases and drop the ones it owns. For this sample, a login role with only `CREATEDB` was enough. Do not point them at a server you care about. Each test creates a uniquely named database and drops only that one afterward. If a run is interrupted, or creating or dropping the database fails, a `workshops_*` database can be left behind for you to remove:
 
 ```bash
-export WORKSHOPS_POSTGRES="Host=127.0.0.1;Port=5432;Username=postgres;Password=..."
+export WORKSHOPS_POSTGRES="Host=127.0.0.1;Port=5432;Username=workshops_test;Password=..."
 dotnet test --project ProductionTests/Workshops.ProductionTests.csproj
 ```
 
@@ -708,13 +708,15 @@ public sealed class SqliteTests
         await using SqliteDatabase database = await SqliteDatabase.CreateAsync();
         int workshopId = await database.AddWorkshopAsync();
 
+        int registrationId;
         await using (WorkshopContext db = database.NewContext())
         {
-            await new RegistrationStore(db).AddAsync(workshopId, "Ana", Ct);
+            registrationId = await new RegistrationStore(db).AddAsync(workshopId, "Ana", Ct);
         }
 
         await using WorkshopContext fresh = database.NewContext();
         Registration saved = await fresh.Registrations.SingleAsync(Ct);
+        Assert.Equal(registrationId, saved.Id);
         Assert.Equal(workshopId, saved.WorkshopId);
         Assert.Equal("Ana", saved.BadgeName);
     }
@@ -799,6 +801,8 @@ public sealed class SqliteTests
         Assert.Equal(41, (await fresh.Registrations.SingleAsync(Ct)).BadgeName.Length);
 
         // The provider maps the property to TEXT, so the limit is not in the schema.
+        // This reads the script EF Core generates from the model, not the live catalog.
+        // A provider upgrade may change its exact text.
         Assert.Contains(
             "\"BadgeName\" TEXT NOT NULL", fresh.Database.GenerateCreateScript(), StringComparison.Ordinal);
     }
@@ -886,9 +890,18 @@ public sealed class PostgresDatabase : IAsyncDisposable
         }
 
         var database = new PostgresDatabase(server);
-        await using WorkshopContext db = database.NewContext();
-        await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
-        return database;
+        try
+        {
+            await using WorkshopContext db = database.NewContext();
+            await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+            return database;
+        }
+        catch
+        {
+            // The caller never receives the wrapper, so drop a half-created database here.
+            await database.DisposeAsync();
+            throw;
+        }
     }
 
     public WorkshopContext NewContext() => new(_options);
@@ -957,6 +970,8 @@ public sealed class PostgresTests
         Assert.Equal(40, (await fresh.Registrations.SingleAsync(Ct)).BadgeName.Length);
 
         // Here the limit is part of the column type.
+        // This reads the script EF Core generates from the model, not the live catalog.
+        // A provider upgrade may change its exact text.
         Assert.Contains(
             "\"BadgeName\" character varying(40) NOT NULL",
             fresh.Database.GenerateCreateScript(),
