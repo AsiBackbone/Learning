@@ -154,7 +154,7 @@ public sealed class SqliteDatabase : IAsyncDisposable
 
 ### Give each test its own database
 
-Each test creates its own `SqliteDatabase`. Each plain `:memory:` connection gets its own private database, as `TwoOpenConnectionsAreTwoDatabases` shows, so separate tests can run in any order or in parallel without seeing each other's rows. (SQLite also has a named, shared-cache form of in-memory database that several connections can share. Tests that use it need their own names.) Disposing the connection is the cleanup. Within one test, though, use the contexts one at a time, because they share a single connection.
+Each test creates its own `SqliteDatabase`. Each plain `:memory:` connection gets its own private database, as `TwoOpenConnectionsAreTwoDatabases` shows, so separate tests can run in any order or in parallel without seeing each other's rows. (SQLite also has a named, shared-cache form of in-memory database that several connections can share. Tests that use it need their own names.) Disposing the connection is the cleanup. Within one test, though, do not run operations on two contexts at the same moment, because they share a single connection.
 
 The InMemory provider works the other way: contexts that use the same database *name* share data, as long as they also share EF Core's internal service provider, which contexts with the same kind of configuration normally do, or are given the same `InMemoryDatabaseRoot`. `TheSameNameIsTheSameDatabase` shows a second context finding a row that the first one saved. If two tests hard-code one name, one can pass or fail because of the other. That is why the InMemory tests here use a new GUID in each name.
 
@@ -174,7 +174,7 @@ registration.Property(r => r.BadgeName).HasMaxLength(40);
 
 `ABadgeNameOverTheLimitIsStoredBySqlite` registers a name made of forty-one `A` characters. SQLite stores all forty-one. This is not a bug. EF Core [does not validate maximum length](https://learn.microsoft.com/en-us/ef/core/modeling/entity-properties) before passing data to the provider, and its SQLite provider creates the column as plain `TEXT`, so the limit never reaches the database. Declaring the column as `VARCHAR(40)` would not help, because SQLite [ignores the number in such a type](https://www.sqlite.org/datatype3.html).
 
-On PostgreSQL, the same model creates a `character varying(40)` column. `AddRejectsABadgeNameOverTheLimit` runs the same call against a real PostgreSQL 16 server. The save fails with SQLSTATE `22001`, the code for a string that is too long, and nothing is stored. `AddStoresABadgeNameAtTheLimit` shows that forty characters are accepted, so the limit is exactly where the model puts it. Both tests also check the column type in the script that EF Core generates from the model; the inserts show what each database does with it. PostgreSQL has [one exception](https://www.postgresql.org/docs/16/datatype-character.html): if the excess characters are all spaces, it truncates them instead of failing.
+On PostgreSQL, the same model creates a `character varying(40)` column. `AddRejectsABadgeNameOverTheLimit` runs the same call against a real PostgreSQL 16 server. The save fails with SQLSTATE `22001`, the code for a string that is too long, and nothing is stored. `AddStoresABadgeNameAtTheLimit` shows that forty characters are accepted, so the limit is exactly where the model puts it. `ABadgeNameOverTheLimitIsStoredBySqlite` and `AddStoresABadgeNameAtTheLimit` also check the column type in the script that EF Core generates from the model; the inserts show what each database does with it. PostgreSQL has [one exception](https://www.postgresql.org/docs/16/datatype-character.html): if the excess characters are all spaces, it truncates them instead of failing.
 
 **Same store, same model, two relational databases, opposite results.** SQLite gave good evidence about the foreign key and none about the length limit.
 
@@ -206,7 +206,7 @@ public static bool IsOpen(DateOnly startsOn, DateOnly today) => today < startsOn
 
 Its tests use no `DbContext` and no provider. `AClosedWorkshopNeverReachesTheStore` passes a hand-written recording store to the service and checks that it was never called. That is a good use of a test double, because the rule lives in the service. The same stub accepts workshop 42 without complaint, so it is no evidence about the foreign key. Verifying that a mocked `SaveChangesAsync` was called has the same limit: it shows that your code asked, not what the database answered.
 
-The table is not a ladder that every rule must climb. If your team can easily run the deployed database in tests, you can use it for the second row as well and skip SQLite. Microsoft's guidance recommends good coverage against the actual production database system and suggests starting there. SQLite is useful when you want fast relational feedback with nothing to install, as long as you remember which engine answered.
+The table is not a ladder that every rule must climb. If your team can easily run the deployed database in tests, you can use it for the second row as well and skip SQLite. Microsoft's [strategy guide](https://learn.microsoft.com/en-us/ef/core/testing/choosing-a-testing-strategy) recommends good coverage against the actual production database system and suggests starting there. SQLite is useful when you want fast relational feedback with nothing to install, as long as you remember which engine answered.
 
 Nor does the third row require containers. The sample reads a connection string and does not care whether the server is a local installation, a CI service, or a container. A container is a convenient way to start a database. What makes the test valid is that the right engine, at the right version and with the relevant settings, evaluated the rule.
 
@@ -898,8 +898,17 @@ public sealed class PostgresDatabase : IAsyncDisposable
         }
         catch
         {
-            // The caller never receives the wrapper, so drop a half-created database here.
-            await database.DisposeAsync();
+            // The caller never receives the wrapper, so try to drop a half-created
+            // database here. A failed cleanup must not hide the original exception.
+            try
+            {
+                await database.DisposeAsync();
+            }
+            catch (Exception)
+            {
+                // The workshops_* database may need to be removed by hand.
+            }
+
             throw;
         }
     }
