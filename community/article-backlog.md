@@ -1110,7 +1110,8 @@ Lead to Data-Access Boundaries and Transaction Reasoning with EF Core for wider 
 - **Level:** Intermediate
 - **Implementation issue:** [#523](https://github.com/AsiBackbone/Learning/issues/523)
 - **Publication order:** 6 of 6
-- **Candidate slug:** `ef-core-inmemory-test-what-it-proves`
+- **Publication:** [Published December 24, 2026](../docs/articles/2026/ef-core-inmemory-test-what-it-proves.md)
+- **Permanent slug:** `ef-core-inmemory-test-what-it-proves`
 
 #### Reader / search problem
 

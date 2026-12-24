@@ -1,0 +1,965 @@
+---
+title: Your EF Core InMemory Test Passed. What Did It Prove?
+description: An EF Core InMemory test can pass on a write your database would reject. Choose the test environment from the rule being tested, and know its limits.
+author: Christopher D. Cavell
+published: "2026-12-24"
+summary: A repository test saves a registration, reads it back, and passes on the EF Core InMemory provider, although the workshop it refers to does not exist. The provider is not a relational database, so it never checked the foreign key. Run the same steps on SQLite, on a connection kept open for the whole test, and the database rejects the write. SQLite is still not your production database, though, and it stores a badge name longer than the configured limit, which PostgreSQL refuses. Choose the test environment from the rule you are testing. Application rules need no database, relational rules need a relational one, and behavior that belongs to the deployed provider needs that provider. Then say what each passing test proved and what is still untested.
+feed: true
+x_post: EF Core InMemory can store a row whose foreign key points at nothing. If a database enforces the rule, test the rule on a database that enforces it.
+x_hashtags:
+  - DotNet
+x_question: "Which rule do your tests assume?"
+---
+
+# Your EF Core InMemory Test Passed. What Did It Prove?
+
+**Pattern classification:** General learning material
+
+**Difficulty:** Intermediate
+
+**Prerequisites:** Comfortable reading C# and xUnit tests, and saving entities with EF Core. The two in-memory options, SQLite connection lifetime, and the reason for a fresh context are explained in the article. No AsiBackbone package or prior Learning material is required.
+
+**Sample scope:** The sample uses EF Core 10 with three providers: `Microsoft.EntityFrameworkCore.InMemory`, SQLite running in memory, and PostgreSQL 16 through Npgsql. PostgreSQL stands in for "the database you deploy". If you deploy something else, run the same kind of test there, because the results shown here for PostgreSQL are not evidence about it. The workshops, registrations, and names are fictional.
+
+**Verification:** The code in the [appendix](#appendix-complete-code) was compiled and run on .NET 10 on December 24, 2026. All seventeen cases in the main test project and all three PostgreSQL tests passed on three consecutive runs; the appendix records the [environment and commands](#environment-used-for-verification). Statements attributed to documentation reflect those pages when they were consulted for this article and, unless a named test covers them, were not separately tested.
+
+**License:** Original prose is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), and original code examples are additionally offered under the [MIT License](https://opensource.org/license/mit), as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md). Third-party material, where identified, remains under its original license.
+
+**What this article covers:** a repository test that passes while breaking a foreign key; the difference between EF Core InMemory and SQLite in memory; keeping a SQLite in-memory database alive and private to one test; why the assertion uses a fresh context; a rule SQLite does not enforce and PostgreSQL does; and how to choose a test environment from the rule you are testing.
+
+**In plain terms:** a rehearsal in an empty room can show that you know your lines. It cannot show that the door is wide enough for the piano. If the question is about the door, you need a door, and in the end you need the one in the building where you will perform.
+
+## The Test That Passed
+
+A small application takes registrations for workshops. Its store adds a row and saves:
+
+```csharp
+public async Task<int> AddAsync(
+    int workshopId, string badgeName, CancellationToken cancellationToken)
+{
+    var registration = new Registration { WorkshopId = workshopId, BadgeName = badgeName };
+    db.Registrations.Add(registration);
+    await db.SaveChangesAsync(cancellationToken);
+    return registration.Id;
+}
+```
+
+The model declares a relationship, so that the database can protect one rule:
+
+> **Every registration belongs to a workshop that exists.**
+
+```csharp
+registration.HasOne<Workshop>().WithMany().HasForeignKey(r => r.WorkshopId);
+```
+
+And there is a test. It saves through the store, opens a new context, and reads the row back:
+
+```csharp
+[Fact]
+public async Task AddSavesTheRegistration()
+{
+    DbContextOptions<WorkshopContext> options = Options($"workshops-{Guid.NewGuid():N}");
+
+    await using (var db = new WorkshopContext(options))
+    {
+        await new RegistrationStore(db).AddAsync(workshopId: 42, "Ana", Ct);
+    }
+
+    await using var fresh = new WorkshopContext(options);
+    Registration saved = await fresh.Registrations.SingleAsync(Ct);
+    Assert.Equal(42, saved.WorkshopId);
+    Assert.Equal("Ana", saved.BadgeName);
+}
+```
+
+`Options` calls `UseInMemoryDatabase`. The test is tidy, uses a fresh context, asserts stored values, and passes.
+
+Nobody created workshop 42.
+
+A second test, `TheSavedRegistrationBelongsToNoWorkshop`, makes that explicit: after the same steps there is one registration and no workshops at all. In production, a request for a workshop that was deleted a moment ago would fail on the foreign key and, if nobody had planned for it, surface as an unhandled exception. The test suite gave no hint, because its setup had been doing the forbidden thing all along.
+
+The test did prove something. The store maps its arguments to the right properties, adds the entity, and calls `SaveChangesAsync`. It did not prove that a relational database would accept the row. With the `HasForeignKey` line removed from the model, `AddSavesTheRegistration` still passes. **A test that passes with and without a rule is not testing that rule.**
+
+## Two Different Things Called "In Memory"
+
+The names are easy to confuse:
+
+- **EF Core InMemory** (`UseInMemoryDatabase`) is an EF Core provider that keeps entities in process memory. It is not a relational database. It runs no SQL, and it did not check the foreign key above.
+- **SQLite in memory** (`UseSqlite` with `Data Source=:memory:`) is the SQLite engine with its storage in memory instead of a file. EF Core uses its relational provider, creates tables, and sends SQL, and SQLite enforces the constraints it supports.
+
+Microsoft's guide to [choosing a testing strategy](https://learn.microsoft.com/en-us/ef/core/testing/choosing-a-testing-strategy) says that the InMemory provider does not support transactions or raw SQL, and concludes that it has all the disadvantages of SQLite, along with a few more, and offers no advantages in return. The companion page on [testing without the database](https://learn.microsoft.com/en-us/ef/core/testing/testing-without-the-database) strongly discourages using it for tests.
+
+Transactions show how a missing feature can turn into false evidence. By default, beginning a transaction on the InMemory provider throws, which is helpful. The usual way to silence that is to ignore `InMemoryEventId.TransactionIgnoredWarning`. After that, `WithTheWarningIgnoredRollbackUndoesNothing` saves a workshop, rolls back, and still finds the workshop. On SQLite, `RollbackRemovesTheSavedWorkshop` runs the same steps and finds none.
+
+## The Same Steps on a Relational Database
+
+Here is the opening test's call on SQLite:
+
+```csharp
+[Fact]
+public async Task AddRejectsAnUnknownWorkshopAndStoresNothing()
+{
+    await using SqliteDatabase database = await SqliteDatabase.CreateAsync();
+
+    await using (WorkshopContext db = database.NewContext())
+    {
+        DbUpdateException error = await Assert.ThrowsAsync<DbUpdateException>(
+            () => new RegistrationStore(db).AddAsync(workshopId: 42, "Ana", Ct));
+
+        SqliteException cause = Assert.IsType<SqliteException>(error.InnerException);
+        Assert.Equal(ForeignKeyViolation, cause.SqliteExtendedErrorCode);
+    }
+
+    await using WorkshopContext fresh = database.NewContext();
+    Assert.Equal(0, await fresh.Registrations.CountAsync(Ct));
+}
+```
+
+`ForeignKeyViolation` is 787, SQLite's extended code for a foreign key failure. Checking it matters: a missing table or a null column would also make the save throw, and a test that accepts any exception could pass for the wrong reason. With the `HasForeignKey` line removed, this test fails, as it should.
+
+The happy path now has to be honest too. `AddStoresARegistrationForAnExistingWorkshop` creates a workshop first, because the database will not accept the registration otherwise.
+
+What the application should do about the rejection is a separate decision. It might report "that workshop is no longer available". Checking first with a query gives a friendlier message, but the workshop can be deleted between the check and the save, so keep the foreign key as the final guard.
+
+### Keep the connection open
+
+A SQLite `:memory:` database belongs to its connection. When that connection closes, [the database is deleted](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/in-memory-databases). EF Core normally opens and closes the connection around each operation, so if you give it only a connection string, the tables vanish between calls. `WithoutAnOpenConnectionTheSchemaDisappears` shows it: `EnsureCreatedAsync` succeeds, and the next query fails with `no such table`.
+
+The fix is to open the connection yourself and hand it to every context:
+
+```csharp
+public sealed class SqliteDatabase : IAsyncDisposable
+{
+    private readonly SqliteConnection _connection =
+        new("Data Source=:memory:;Foreign Keys=True");
+
+    public static async Task<SqliteDatabase> CreateAsync()
+    {
+        var database = new SqliteDatabase();
+        await database._connection.OpenAsync(TestContext.Current.CancellationToken);
+
+        await using WorkshopContext db = database.NewContext();
+        await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        return database;
+    }
+
+    public WorkshopContext NewContext() =>
+        new(new DbContextOptionsBuilder<WorkshopContext>().UseSqlite(_connection).Options);
+
+    public ValueTask DisposeAsync() => _connection.DisposeAsync();
+}
+```
+
+(The appendix version adds a helper that creates a workshop.) `Foreign Keys=True` states the requirement in the connection string instead of relying on how the SQLite library was built.
+
+### Give each test its own database
+
+Each test creates its own `SqliteDatabase`. Two open `:memory:` connections are two separate databases, as `TwoOpenConnectionsAreTwoDatabases` shows, so tests can run in any order or in parallel without seeing each other's rows. Disposing the connection is the cleanup.
+
+The InMemory provider works the other way: contexts that use the same database *name* normally share data. `TheSameNameIsTheSameDatabase` shows a second context finding a row that the first one saved. If two tests hard-code one name, one can pass or fail because of the other. That is why the InMemory tests here use a new GUID in each name.
+
+### Assert through a fresh context
+
+After the rejected save, the original context still tracks Ana's registration. `TheFailedContextStillHoldsTheRejectedRegistration` finds it in `Registrations.Local` while the table is empty. The change tracker records what the context means to save, not what the database holds. A new context starts with an empty tracker, so its query result comes from the database.
+
+There is one limit. These contexts share a single connection, so a fresh context protects you from the change tracker, not from an open transaction. To assert that something was committed, finish the transaction first, as the rollback test does, or read through a second connection to a database that allows one.
+
+## SQLite Passed Too. Now What Did It Prove?
+
+It is tempting to stop here, but the same mistake is available one level up. The model has a second rule. Badges have room for forty characters:
+
+```csharp
+registration.Property(r => r.BadgeName).HasMaxLength(40);
+```
+
+`ABadgeNameOverTheLimitIsStoredBySqlite` registers a name of forty-one characters. SQLite stores all forty-one. This is documented behavior, not a bug. SQLite [ignores the number in a type such as `VARCHAR(255)`](https://www.sqlite.org/datatype3.html), and EF Core [does not validate maximum length](https://learn.microsoft.com/en-us/ef/core/modeling/entity-properties) before passing data to the provider.
+
+PostgreSQL behaves differently. `AddRejectsABadgeNameOverTheLimit` runs the same call against a real PostgreSQL 16 server. The save fails with SQLSTATE `22001`, the code for a string that is too long, and nothing is stored. `AddStoresABadgeNameAtTheLimit` shows that forty characters are accepted, so the limit is exactly where the model puts it.
+
+**Same store, same model, two relational databases, opposite results.** SQLite gave good evidence about the foreign key and none about the length limit.
+
+The length limit is only the easiest difference to demonstrate. Others include:
+
+- **Query translation and comparison.** The testing guide above notes that SQL Server compares strings case-insensitively by default while SQLite is case-sensitive, so the same LINQ query can return different rows. Some queries that work on one provider are not supported on another.
+- **Concurrency.** SQLite does not support [database-generated concurrency tokens](https://learn.microsoft.com/en-us/ef/core/providers/sqlite/limitations) such as SQL Server's `rowversion`. Isolation, locking, and deadlocks belong to each engine, and tests that share one connection cannot exercise them.
+- **Migrations.** Every database in the sample is built with `EnsureCreatedAsync`, which creates tables from the model without running migrations. SQLite also performs several schema changes by rebuilding the table. A passing test here says nothing about whether your migrations apply to your production database.
+
+The article's tests do not cover these three. If your application depends on one of them, it needs its own test on the provider you deploy.
+
+## Choose the Environment From the Rule
+
+Ask **who enforces the rule**, then test it where the enforcer is present:
+
+| What you want to know | Who enforces it | Test it with | What a pass does not show |
+| --- | --- | --- | --- |
+| Registration closes on the first day of the workshop | Your code | A plain unit test, with a hand-written stub for the store if needed | That anything can be stored |
+| A registration needs an existing workshop; a rollback undoes a save | A relational database | SQLite in memory, or the deployed provider | That another provider treats lengths, comparisons, or locks the same way |
+| Column limits, provider-specific queries, native concurrency tokens, locking, and migrations | The database you deploy | That database, at a matching version | Behavior under production data, load, and configuration |
+
+The first row is where most small tests should stay. The closing rule compares two dates:
+
+```csharp
+public static bool IsOpen(DateOnly startsOn, DateOnly today) => today < startsOn;
+```
+
+Its tests use no `DbContext` and no provider. `AClosedWorkshopNeverReachesTheStore` passes a hand-written recording store to the service and checks that it was never called. That is a good use of a test double, because the rule lives in the service. The same stub accepts workshop 42 without complaint, so it is no evidence about the foreign key. Verifying that a mocked `SaveChangesAsync` was called has the same limit: it shows that your code asked, not what the database answered.
+
+The table is not a ladder that every rule must climb. If your team can easily run the deployed database in tests, you can use it for the second row as well and skip SQLite. Microsoft's guidance recommends good coverage against the actual production database system and suggests starting there. SQLite is useful when you want fast relational feedback with nothing to install, as long as you remember which engine answered.
+
+Nor does the third row require containers. The sample reads a connection string and does not care whether the server is a local installation, a CI service, or a container. A container is a convenient way to start a database. What makes the test valid is that the right engine evaluated the rule.
+
+One detail matters whichever way you run it: when the connection string is missing, the PostgreSQL tests **fail** with a message that says what to set. A silent skip would show a green run in which the rule was never tested. If you choose to leave these tests out of a quick local run, do it visibly, by not running that project, and make sure CI does run it.
+
+## What Each Passing Test Proves
+
+| Test | Proves | Still untested |
+| --- | --- | --- |
+| `RegistrationClosesOnTheFirstDay`, `AClosedWorkshopNeverReachesTheStore`, `AnOpenWorkshopIsSentToTheStoreOnce` | The closing rule, and that the service calls the store only when registration is open | Everything about storage |
+| `AddSavesTheRegistration` (InMemory) | The store maps its arguments and saves an entity | Every relational rule, including the foreign key it breaks |
+| `TheSavedRegistrationBelongsToNoWorkshop`, `BeginningATransactionThrowsByDefault`, `WithTheWarningIgnoredRollbackUndoesNothing`, `TheSameNameIsTheSameDatabase` | What this version of the InMemory provider does not enforce, and how it shares data | How any relational database behaves |
+| `AddRejectsAnUnknownWorkshopAndStoresNothing`, `AddStoresARegistrationForAnExistingWorkshop`, `RollbackRemovesTheSavedWorkshop` (SQLite) | The mapped foreign key rejects an orphan, a valid row is stored, and rollback works, on SQLite | The same rules on another provider |
+| `TheFailedContextStillHoldsTheRejectedRegistration`, `WithoutAnOpenConnectionTheSchemaDisappears`, `TwoOpenConnectionsAreTwoDatabases` | The test setup itself: fresh contexts, connection lifetime, and isolation | Application behavior |
+| `ABadgeNameOverTheLimitIsStoredBySqlite` | SQLite does not enforce the configured length | Whether production does |
+| `AddRejectsABadgeNameOverTheLimit`, `AddStoresABadgeNameAtTheLimit`, `AddRejectsAnUnknownWorkshop` (PostgreSQL) | The length limit and the foreign key, on PostgreSQL 16 with a schema created from the model | Migrations, concurrent requests, other versions, and other databases |
+
+## Continue Deeper
+
+[Data-Access Boundaries and Transaction Reasoning with EF Core](../../aspnetcore/data-access-boundaries-and-transaction-reasoning.md) goes further into guarantees that depend on the provider, such as isolation and atomic claims, and into where persistence belongs in an application. Read it when you need to decide which database guarantees your design relies on.
+
+[Do You Need an Explicit EF Core Transaction for This Save?](when-explicit-ef-core-transaction-needed.md) covers the rollback side: when one save is enough, and when several writes need a transaction. Its tests run on SQLite, so the questions in this article apply to them too.
+
+[How to Test That a Denied Operation Never Executes](test-denied-operation-never-executes.md) applies the same discipline to authorization, by choosing an assertion that observes the protected effect instead of trusting a returned status.
+
+### Related Work
+
+- [Choosing a testing strategy](https://learn.microsoft.com/en-us/ef/core/testing/choosing-a-testing-strategy), in the EF Core documentation, compares the production database, SQLite, the InMemory provider, and a repository layer.
+- [Testing without your production database system](https://learn.microsoft.com/en-us/ef/core/testing/testing-without-the-database), in the EF Core documentation, shows the open-connection pattern for SQLite and explains InMemory database names and the transaction warning.
+- [Testing against your production database system](https://learn.microsoft.com/en-us/ef/core/testing/testing-with-the-database), in the EF Core documentation, covers setup and isolation for tests on a real server.
+- [SQLite database provider limitations](https://learn.microsoft.com/en-us/ef/core/providers/sqlite/limitations), in the EF Core documentation, lists the modeling, query, and migration differences.
+- [Character types](https://www.postgresql.org/docs/current/datatype-character.html), in the PostgreSQL documentation, describes the error for a string longer than its column. There is one exception: excess characters that are all spaces are truncated instead.
+
+---
+
+## The Short Answer
+
+A passing EF Core InMemory test proves that your code ran and that EF Core could store and return the entities. It does not prove that a relational database would accept them. The provider ignored a foreign key in this article's example, and a rollback once its warning was silenced.
+
+Decide who enforces the rule. If your code does, use a small unit test with no database. If a relational database does, use one: SQLite in memory works when each test keeps its own connection open and asserts through a fresh context. If the behavior belongs to the database you deploy, such as column limits, translation, concurrency, or migrations, test on that database. Then write down what each passing test proved, and treat everything else as untested.
+
+---
+
+## Appendix: Complete Code
+
+The sample has three projects: a class library with the model, store, and service; a test project that needs no server; and a separate test project that needs PostgreSQL. Every file below was compiled and run as shown. The code was written for this article; keeping a SQLite connection open for the life of the test follows the pattern in Microsoft's testing documentation. It is offered under the MIT License, as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md).
+
+### Environment used for verification
+
+- .NET SDK 10.0.116 with runtime 10.0.16, target framework `net10.0`, on Linux x64 (Ubuntu 24.04), in the default Debug configuration.
+- `Microsoft.EntityFrameworkCore.InMemory`, `.Sqlite`, and `.Relational` 10.0.16, `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.4, xUnit v3 4.0.4, `Microsoft.NET.Test.Sdk` 18.13.0, and `xunit.runner.visualstudio` 4.0.2. The recorded run restored `SQLitePCLRaw.bundle_e_sqlite3` 2.1.14 and `Npgsql` 10.0.4 transitively.
+- PostgreSQL 16.16, installed locally without a container.
+- Warnings treated as errors, with the `latest-recommended` .NET analyzers; all three projects built without warnings.
+- The packages are not part of this article's original code and remain under their own licenses.
+
+From the folder that contains `global.json`, the main tests need nothing else installed:
+
+```bash
+dotnet test --project Tests/Workshops.Tests.csproj
+```
+
+They reported 17 passing cases, from fifteen test methods, one of them a theory with three cases. The PostgreSQL tests need a disposable server and a role that may create databases. Do not point them at a server you care about. Each test creates a uniquely named database and drops it afterward:
+
+```bash
+export WORKSHOPS_POSTGRES="Host=127.0.0.1;Port=5432;Username=postgres;Password=..."
+dotnet test --project ProductionTests/Workshops.ProductionTests.csproj
+```
+
+They reported 3 passing tests. Without the variable, all three fail. Both results were the same on three consecutive runs on December 24, 2026.
+
+### Project files
+
+```text
+global.json
+App/Workshops.csproj
+App/Workshops.cs
+Tests/Workshops.Tests.csproj
+Tests/Usings.cs
+Tests/RuleTests.cs
+Tests/InMemoryTests.cs
+Tests/SqliteDatabase.cs
+Tests/SqliteTests.cs
+ProductionTests/Workshops.ProductionTests.csproj
+ProductionTests/Usings.cs
+ProductionTests/PostgresDatabase.cs
+ProductionTests/PostgresTests.cs
+```
+
+`global.json`:
+
+```json
+{
+  "sdk": {
+    "version": "10.0.100",
+    "rollForward": "latestFeature"
+  },
+  "test": {
+    "runner": "Microsoft.Testing.Platform"
+  }
+}
+```
+
+### Application code
+
+`App/Workshops.csproj`:
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+  </ItemGroup>
+
+</Project>
+```
+
+`App/Workshops.cs`:
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+
+namespace Workshops;
+
+public sealed class Workshop
+{
+    public int Id { get; set; }
+    public required string Title { get; set; }
+    public DateOnly StartsOn { get; set; }
+}
+
+public sealed class Registration
+{
+    public int Id { get; set; }
+    public int WorkshopId { get; set; }
+    public required string BadgeName { get; set; }
+}
+
+public sealed class WorkshopContext(DbContextOptions<WorkshopContext> options) : DbContext(options)
+{
+    public DbSet<Workshop> Workshops => Set<Workshop>();
+    public DbSet<Registration> Registrations => Set<Registration>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        modelBuilder.Entity<Registration>(registration =>
+        {
+            // The invariant: every registration belongs to a workshop that exists.
+            registration.HasOne<Workshop>().WithMany().HasForeignKey(r => r.WorkshopId);
+
+            // Forty characters fit on a printed badge.
+            registration.Property(r => r.BadgeName).HasMaxLength(40);
+        });
+    }
+}
+
+public interface IRegistrationStore
+{
+    Task<int> AddAsync(int workshopId, string badgeName, CancellationToken cancellationToken);
+}
+
+public sealed class RegistrationStore(WorkshopContext db) : IRegistrationStore
+{
+    public async Task<int> AddAsync(
+        int workshopId, string badgeName, CancellationToken cancellationToken)
+    {
+        var registration = new Registration { WorkshopId = workshopId, BadgeName = badgeName };
+        db.Registrations.Add(registration);
+        await db.SaveChangesAsync(cancellationToken);
+        return registration.Id;
+    }
+}
+
+public enum RegistrationOutcome
+{
+    Registered,
+    Closed,
+}
+
+public sealed class RegistrationService(IRegistrationStore store)
+{
+    // An application rule: registration closes when the workshop's first day begins.
+    public static bool IsOpen(DateOnly startsOn, DateOnly today) => today < startsOn;
+
+    public async Task<RegistrationOutcome> RegisterAsync(
+        Workshop workshop, string badgeName, DateOnly today, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(workshop);
+
+        if (!IsOpen(workshop.StartsOn, today))
+        {
+            return RegistrationOutcome.Closed;
+        }
+
+        await store.AddAsync(workshop.Id, badgeName, cancellationToken);
+        return RegistrationOutcome.Registered;
+    }
+}
+```
+
+### Main test project
+
+`Tests/Workshops.Tests.csproj`:
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../App/Workshops.csproj" />
+  </ItemGroup>
+
+</Project>
+```
+
+`Tests/Usings.cs`:
+
+```csharp
+global using Xunit;
+```
+
+`Tests/RuleTests.cs`:
+
+```csharp
+using Workshops;
+
+namespace Workshops.Tests;
+
+// No DbContext, no provider, no database: these rules do not need one.
+public sealed class RuleTests
+{
+    private static readonly DateOnly Start = new(2027, 3, 10);
+
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    public void RegistrationClosesOnTheFirstDay(int daysFromStart, bool expected) =>
+        Assert.Equal(expected, RegistrationService.IsOpen(Start, Start.AddDays(daysFromStart)));
+
+    [Fact]
+    public async Task AClosedWorkshopNeverReachesTheStore()
+    {
+        var store = new RecordingStore();
+        var service = new RegistrationService(store);
+
+        RegistrationOutcome outcome = await service.RegisterAsync(
+            Workshop(), "Ana", today: Start, TestContext.Current.CancellationToken);
+
+        Assert.Equal(RegistrationOutcome.Closed, outcome);
+        Assert.Empty(store.Added);
+    }
+
+    [Fact]
+    public async Task AnOpenWorkshopIsSentToTheStoreOnce()
+    {
+        var store = new RecordingStore();
+        var service = new RegistrationService(store);
+
+        RegistrationOutcome outcome = await service.RegisterAsync(
+            Workshop(), "Ana", today: Start.AddDays(-1), TestContext.Current.CancellationToken);
+
+        Assert.Equal(RegistrationOutcome.Registered, outcome);
+        Assert.Equal((42, "Ana"), Assert.Single(store.Added));
+    }
+
+    private static Workshop Workshop() => new() { Id = 42, Title = "Bookbinding", StartsOn = Start };
+
+    // Records what it was asked to store. It accepts any workshop ID, so a passing
+    // test says nothing about what a database would accept.
+    private sealed class RecordingStore : IRegistrationStore
+    {
+        public List<(int WorkshopId, string BadgeName)> Added { get; } = [];
+
+        public Task<int> AddAsync(
+            int workshopId, string badgeName, CancellationToken cancellationToken)
+        {
+            Added.Add((workshopId, badgeName));
+            return Task.FromResult(Added.Count);
+        }
+    }
+}
+```
+
+`Tests/InMemoryTests.cs`:
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
+using Workshops;
+
+namespace Workshops.Tests;
+
+// These tests pass. They record what the EF Core InMemory provider does not check.
+public sealed class InMemoryTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // The test from the opening. No workshop 42 exists.
+    [Fact]
+    public async Task AddSavesTheRegistration()
+    {
+        DbContextOptions<WorkshopContext> options = Options($"workshops-{Guid.NewGuid():N}");
+
+        await using (var db = new WorkshopContext(options))
+        {
+            await new RegistrationStore(db).AddAsync(workshopId: 42, "Ana", Ct);
+        }
+
+        await using var fresh = new WorkshopContext(options);
+        Registration saved = await fresh.Registrations.SingleAsync(Ct);
+        Assert.Equal(42, saved.WorkshopId);
+        Assert.Equal("Ana", saved.BadgeName);
+    }
+
+    [Fact]
+    public async Task TheSavedRegistrationBelongsToNoWorkshop()
+    {
+        DbContextOptions<WorkshopContext> options = Options($"workshops-{Guid.NewGuid():N}");
+
+        await using (var db = new WorkshopContext(options))
+        {
+            await new RegistrationStore(db).AddAsync(workshopId: 42, "Ana", Ct);
+        }
+
+        await using var fresh = new WorkshopContext(options);
+        Assert.Equal(1, await fresh.Registrations.CountAsync(Ct));
+        Assert.False(await fresh.Workshops.AnyAsync(Ct));
+    }
+
+    [Fact]
+    public async Task BeginningATransactionThrowsByDefault()
+    {
+        await using var db = new WorkshopContext(Options($"workshops-{Guid.NewGuid():N}"));
+
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => db.Database.BeginTransactionAsync(Ct));
+
+        Assert.Contains(nameof(InMemoryEventId.TransactionIgnoredWarning), error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WithTheWarningIgnoredRollbackUndoesNothing()
+    {
+        DbContextOptions<WorkshopContext> options =
+            new DbContextOptionsBuilder<WorkshopContext>(Options($"workshops-{Guid.NewGuid():N}"))
+                .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+                .Options;
+
+        await using (var db = new WorkshopContext(options))
+        {
+            await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(Ct);
+            db.Workshops.Add(new Workshop { Title = "Bookbinding", StartsOn = new(2027, 3, 10) });
+            await db.SaveChangesAsync(Ct);
+            await transaction.RollbackAsync(Ct);
+        }
+
+        await using var fresh = new WorkshopContext(options);
+        Assert.Equal(1, await fresh.Workshops.CountAsync(Ct));
+    }
+
+    // The provider shares data by name, so two tests that reuse a name share state.
+    [Fact]
+    public async Task TheSameNameIsTheSameDatabase()
+    {
+        string name = $"workshops-{Guid.NewGuid():N}";
+
+        await using (var first = new WorkshopContext(Options(name)))
+        {
+            await new RegistrationStore(first).AddAsync(workshopId: 42, "Ana", Ct);
+        }
+
+        await using var second = new WorkshopContext(Options(name));
+        await using var other = new WorkshopContext(Options(name + "-other"));
+        Assert.Equal(1, await second.Registrations.CountAsync(Ct));
+        Assert.Equal(0, await other.Registrations.CountAsync(Ct));
+    }
+
+    private static DbContextOptions<WorkshopContext> Options(string name) =>
+        new DbContextOptionsBuilder<WorkshopContext>().UseInMemoryDatabase(name).Options;
+}
+```
+
+`Tests/SqliteDatabase.cs`:
+
+```csharp
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Workshops;
+
+namespace Workshops.Tests;
+
+// One private SQLite database per instance. It exists while the connection is open.
+public sealed class SqliteDatabase : IAsyncDisposable
+{
+    private readonly SqliteConnection _connection =
+        new("Data Source=:memory:;Foreign Keys=True");
+
+    public static async Task<SqliteDatabase> CreateAsync()
+    {
+        var database = new SqliteDatabase();
+        await database._connection.OpenAsync(TestContext.Current.CancellationToken);
+
+        await using WorkshopContext db = database.NewContext();
+        await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        return database;
+    }
+
+    // Every context shares the open connection. EF Core does not close or dispose
+    // a connection that it was given already open.
+    public WorkshopContext NewContext() =>
+        new(new DbContextOptionsBuilder<WorkshopContext>().UseSqlite(_connection).Options);
+
+    public async Task<int> AddWorkshopAsync()
+    {
+        await using WorkshopContext db = NewContext();
+        var workshop = new Workshop { Title = "Bookbinding", StartsOn = new(2027, 3, 10) };
+        db.Workshops.Add(workshop);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return workshop.Id;
+    }
+
+    public ValueTask DisposeAsync() => _connection.DisposeAsync();
+}
+```
+
+`Tests/SqliteTests.cs`:
+
+```csharp
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Workshops;
+
+namespace Workshops.Tests;
+
+public sealed class SqliteTests
+{
+    // SQLite's extended result code SQLITE_CONSTRAINT_FOREIGNKEY.
+    private const int ForeignKeyViolation = 787;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task AddRejectsAnUnknownWorkshopAndStoresNothing()
+    {
+        await using SqliteDatabase database = await SqliteDatabase.CreateAsync();
+
+        await using (WorkshopContext db = database.NewContext())
+        {
+            DbUpdateException error = await Assert.ThrowsAsync<DbUpdateException>(
+                () => new RegistrationStore(db).AddAsync(workshopId: 42, "Ana", Ct));
+
+            SqliteException cause = Assert.IsType<SqliteException>(error.InnerException);
+            Assert.Equal(ForeignKeyViolation, cause.SqliteExtendedErrorCode);
+        }
+
+        await using WorkshopContext fresh = database.NewContext();
+        Assert.Equal(0, await fresh.Registrations.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task AddStoresARegistrationForAnExistingWorkshop()
+    {
+        await using SqliteDatabase database = await SqliteDatabase.CreateAsync();
+        int workshopId = await database.AddWorkshopAsync();
+
+        await using (WorkshopContext db = database.NewContext())
+        {
+            await new RegistrationStore(db).AddAsync(workshopId, "Ana", Ct);
+        }
+
+        await using WorkshopContext fresh = database.NewContext();
+        Registration saved = await fresh.Registrations.SingleAsync(Ct);
+        Assert.Equal(workshopId, saved.WorkshopId);
+        Assert.Equal("Ana", saved.BadgeName);
+    }
+
+    // Why the assertions above use a fresh context.
+    [Fact]
+    public async Task TheFailedContextStillHoldsTheRejectedRegistration()
+    {
+        await using SqliteDatabase database = await SqliteDatabase.CreateAsync();
+        await using WorkshopContext db = database.NewContext();
+
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => new RegistrationStore(db).AddAsync(workshopId: 42, "Ana", Ct));
+
+        Assert.Equal("Ana", Assert.Single(db.Registrations.Local).BadgeName);
+        await using WorkshopContext fresh = database.NewContext();
+        Assert.Equal(0, await fresh.Registrations.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task RollbackRemovesTheSavedWorkshop()
+    {
+        await using SqliteDatabase database = await SqliteDatabase.CreateAsync();
+
+        await using (WorkshopContext db = database.NewContext())
+        {
+            await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(Ct);
+            db.Workshops.Add(new Workshop { Title = "Bookbinding", StartsOn = new(2027, 3, 10) });
+            await db.SaveChangesAsync(Ct);
+            Assert.Equal(1, await db.Workshops.CountAsync(Ct));
+            await transaction.RollbackAsync(Ct);
+        }
+
+        await using WorkshopContext fresh = database.NewContext();
+        Assert.Equal(0, await fresh.Workshops.CountAsync(Ct));
+    }
+
+    // With only a connection string, EF Core opens and closes the connection around
+    // each operation, and the in-memory database disappears with it.
+    [Fact]
+    public async Task WithoutAnOpenConnectionTheSchemaDisappears()
+    {
+        DbContextOptions<WorkshopContext> options = new DbContextOptionsBuilder<WorkshopContext>()
+            .UseSqlite("Data Source=:memory:")
+            .Options;
+        await using var db = new WorkshopContext(options);
+
+        Assert.True(await db.Database.EnsureCreatedAsync(Ct));
+
+        SqliteException error = await Assert.ThrowsAsync<SqliteException>(
+            () => db.Workshops.CountAsync(Ct));
+        Assert.Contains("no such table", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TwoOpenConnectionsAreTwoDatabases()
+    {
+        await using SqliteDatabase first = await SqliteDatabase.CreateAsync();
+        await using SqliteDatabase second = await SqliteDatabase.CreateAsync();
+
+        await first.AddWorkshopAsync();
+
+        await using WorkshopContext inFirst = first.NewContext();
+        await using WorkshopContext inSecond = second.NewContext();
+        Assert.Equal(1, await inFirst.Workshops.CountAsync(Ct));
+        Assert.Equal(0, await inSecond.Workshops.CountAsync(Ct));
+    }
+
+    // The next false confidence: SQLite accepts a name longer than HasMaxLength(40).
+    [Fact]
+    public async Task ABadgeNameOverTheLimitIsStoredBySqlite()
+    {
+        await using SqliteDatabase database = await SqliteDatabase.CreateAsync();
+        int workshopId = await database.AddWorkshopAsync();
+
+        await using (WorkshopContext db = database.NewContext())
+        {
+            await new RegistrationStore(db).AddAsync(workshopId, new string('A', 41), Ct);
+        }
+
+        await using WorkshopContext fresh = database.NewContext();
+        Assert.Equal(41, (await fresh.Registrations.SingleAsync(Ct)).BadgeName.Length);
+    }
+}
+```
+
+### PostgreSQL test project
+
+`ProductionTests/Workshops.ProductionTests.csproj`:
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../App/Workshops.csproj" />
+  </ItemGroup>
+
+</Project>
+```
+
+`ProductionTests/Usings.cs`:
+
+```csharp
+global using Xunit;
+```
+
+`ProductionTests/PostgresDatabase.cs`:
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Workshops;
+
+namespace Workshops.ProductionTests;
+
+// Creates a uniquely named database on a real PostgreSQL server and drops it at the
+// end. WORKSHOPS_POSTGRES must point at a disposable test server, with a role that
+// may create databases. Without it these tests fail; they are never skipped silently.
+public sealed class PostgresDatabase : IAsyncDisposable
+{
+    private readonly DbContextOptions<WorkshopContext> _options;
+
+    private PostgresDatabase(string serverConnectionString)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(serverConnectionString)
+        {
+            Database = $"workshops_{Guid.NewGuid():N}",
+            Pooling = false,
+        };
+        _options = new DbContextOptionsBuilder<WorkshopContext>()
+            .UseNpgsql(builder.ConnectionString)
+            .Options;
+    }
+
+    public static async Task<PostgresDatabase> CreateAsync()
+    {
+        string server = Environment.GetEnvironmentVariable("WORKSHOPS_POSTGRES")
+            ?? throw new InvalidOperationException(
+                "Set WORKSHOPS_POSTGRES to the connection string of a disposable PostgreSQL server.");
+
+        var database = new PostgresDatabase(server);
+        await using WorkshopContext db = database.NewContext();
+        await db.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        return database;
+    }
+
+    public WorkshopContext NewContext() => new(_options);
+
+    public async Task<int> AddWorkshopAsync()
+    {
+        await using WorkshopContext db = NewContext();
+        var workshop = new Workshop { Title = "Bookbinding", StartsOn = new(2027, 3, 10) };
+        db.Workshops.Add(workshop);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return workshop.Id;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await using WorkshopContext db = NewContext();
+        await db.Database.EnsureDeletedAsync(CancellationToken.None);
+    }
+}
+```
+
+`ProductionTests/PostgresTests.cs`:
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Workshops;
+
+namespace Workshops.ProductionTests;
+
+public sealed class PostgresTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task AddRejectsABadgeNameOverTheLimit()
+    {
+        await using PostgresDatabase database = await PostgresDatabase.CreateAsync();
+        int workshopId = await database.AddWorkshopAsync();
+
+        await using (WorkshopContext db = database.NewContext())
+        {
+            DbUpdateException error = await Assert.ThrowsAsync<DbUpdateException>(
+                () => new RegistrationStore(db).AddAsync(workshopId, new string('A', 41), Ct));
+
+            PostgresException cause = Assert.IsType<PostgresException>(error.InnerException);
+            Assert.Equal(PostgresErrorCodes.StringDataRightTruncation, cause.SqlState);
+        }
+
+        await using WorkshopContext fresh = database.NewContext();
+        Assert.Equal(0, await fresh.Registrations.CountAsync(Ct));
+    }
+
+    [Fact]
+    public async Task AddStoresABadgeNameAtTheLimit()
+    {
+        await using PostgresDatabase database = await PostgresDatabase.CreateAsync();
+        int workshopId = await database.AddWorkshopAsync();
+
+        await using (WorkshopContext db = database.NewContext())
+        {
+            await new RegistrationStore(db).AddAsync(workshopId, new string('A', 40), Ct);
+        }
+
+        await using WorkshopContext fresh = database.NewContext();
+        Assert.Equal(40, (await fresh.Registrations.SingleAsync(Ct)).BadgeName.Length);
+    }
+
+    [Fact]
+    public async Task AddRejectsAnUnknownWorkshop()
+    {
+        await using PostgresDatabase database = await PostgresDatabase.CreateAsync();
+
+        await using (WorkshopContext db = database.NewContext())
+        {
+            DbUpdateException error = await Assert.ThrowsAsync<DbUpdateException>(
+                () => new RegistrationStore(db).AddAsync(workshopId: 42, "Ana", Ct));
+
+            PostgresException cause = Assert.IsType<PostgresException>(error.InnerException);
+            Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, cause.SqlState);
+        }
+
+        await using WorkshopContext fresh = database.NewContext();
+        Assert.Equal(0, await fresh.Registrations.CountAsync(Ct));
+    }
+}
+```
