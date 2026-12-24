@@ -10,6 +10,7 @@ AsiBackbone Learning articles are standalone technical arguments written for dir
 
 | If you are interested in... | Start with |
 | --- | --- |
+| A repository test that passes on the EF Core InMemory provider although the row it saves breaks a foreign key, EF Core InMemory versus SQLite in memory, `Data Source=:memory:` connection lifetime, one database per test, asserting through a fresh context, a `HasMaxLength` limit that SQLite ignores and PostgreSQL enforces, and choosing a unit double, a relational database, or the deployed provider from the rule being tested | [Your EF Core InMemory Test Passed. What Did It Prove?](2026/ef-core-inmemory-test-what-it-proves.md) |
 | Checking one bounded mathematical argument written by someone else, the difference between a proof draft, passing finite checks, and independent review, open review scopes for Hilbert-space unfolding (RCDS-005), joint linear observations and common kernels (RCDS-006), and fixed points of the product endofunctor on sets (RCDS-003), naming the exact commit reviewed, and reporting supported, corrected, unresolved, or refuted outcomes with their limits | [Can You Independently Check a Mathematical Claim? An Open Call for RCDS Review](2026/rcds-independent-mathematical-review.md) |
 | An order and its lines saved with stock changes, whether to add `BeginTransactionAsync`, the transaction one `SaveChangesAsync` provides by default on a relational provider, partial state from two saves, lost updates that atomic saves do not prevent, set-based `ExecuteUpdateAsync` writes that cannot join a save, the smallest explicit transaction owned by one operation, reading committed state through a fresh context, context versus request versus transaction versus workflow lifetime, retrying execution strategies, and why a rollback cannot undo a remote call | [Do You Need an Explicit EF Core Transaction for This Save?](2026/when-explicit-ef-core-transaction-needed.md) |
 | A request object dumped into a log to debug one rejected request, credentials, personal data, and unbounded payloads in logs, interpolated text versus structured properties, a serialized request in one property, an allowlist chosen from the diagnostic question, logging categories and counts instead of client text, `[LoggerMessage]` event identity, a narrow log scope, querying by properties, identifiers that are still sensitive, one owner for the exception, levels, cardinality, redaction as a backstop, and `FakeLogger` tests with a planted secret | [Stop Logging Entire Request Objects to Debug One Failure](2026/stop-logging-entire-request-objects.md) |
@@ -70,6 +71,14 @@ Once released, that URL is treated as permanent. Reorganizing tutorials, archite
 The Learning site is the canonical publication host. Cross-posted copies should point back to the Learning article when the external platform supports canonical attribution.
 
 ## 2026 Archive
+
+### [Your EF Core InMemory Test Passed. What Did It Prove?](2026/ef-core-inmemory-test-what-it-proves.md)
+
+**Christopher D. Cavell** · **December 24, 2026**
+
+A repository test saves a registration, reads it back, and passes on the EF Core InMemory provider, although the workshop it refers to does not exist. This intermediate article runs the same steps on SQLite in memory, where the foreign key rejects the write, and shows how to keep that database alive on an open connection, give each test its own copy, and assert through a fresh context. It then shows the same mistake one level up: SQLite stores a badge name longer than the configured limit, and a real PostgreSQL server refuses it. A table maps application rules, relational rules, and provider-specific behavior to the environment that can test them, and another states what each passing test proves and what it leaves untested.
+
+Permanent URL: `https://asibackbone.github.io/Learning/articles/2026/ef-core-inmemory-test-what-it-proves.html`
 
 ### [Can You Independently Check a Mathematical Claim? An Open Call for RCDS Review](2026/rcds-independent-mathematical-review.md)
 
