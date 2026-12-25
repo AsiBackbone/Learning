@@ -63,6 +63,9 @@ exclude = [
   # and push runs, so a DOI that stops resolving is still reported.
   '^https://doi\.org/10\.5281/zenodo\.[0-9]+$',
 
+  # ORCID returns HTTP 403 to automated link checkers.
+  '^https://orcid\.org/0009-0002-2113-0245$',
+
   # OWASP does not allow automatic scans.
   '^https://genai\.owasp\.org/llmrisk/llm01-prompt-injection/?$'
 ]
