@@ -6,9 +6,16 @@ Learning releases are archival and citation snapshots of educational material. T
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-25
+
 ### Added
 
 - Published [Your EF Core InMemory Test Passed. What Did It Prove?](docs/articles/2026/ef-core-inmemory-test-what-it-proves.md) (#523), an intermediate standalone article on choosing a test environment from the rule being tested. A repository test passes on the EF Core InMemory provider while saving a registration for a workshop that does not exist; the same call on SQLite in memory is rejected by the foreign key. The article distinguishes the two in-memory options, explains SQLite connection lifetime, per-test isolation, and fresh-context assertions, and shows a configured maximum length that SQLite ignores and PostgreSQL enforces. It keeps application-rule tests free of a database, treats containers as optional, and states what each passing test leaves untested, including concurrency, query translation, and migrations. The fictional example has fifteen xUnit v3 test methods (seventeen cases) that need no server and three that run against a real PostgreSQL 16 server and fail, rather than skip, when none is configured. It was compiled with .NET SDK 10.0.116 (runtime 10.0.16) on Linux x64 with warnings as errors (`latest-recommended`), and all cases passed on three consecutive runs. The article backlog records candidate 34 as published, and the Data-Access Boundaries and Transaction Reasoning with EF Core tutorial links to the article from its related content.
+
+### Changed
+
+- Updated the pinned GitHub Actions for CodeQL to 4.39.7, Harden-Runner to 2.24.1 and Pages artifact uploads to 5.0.1.
+- Updated the archive links on the entry pages to the published 1.11.0 snapshot.
 
 ## [1.11.0] - 2026-12-19
 
@@ -252,7 +259,8 @@ Learning releases are archival and citation snapshots of educational material. T
 
 - Obsolete dependency-check suppressions for packages not used by Learning.
 
-[Unreleased]: https://github.com/AsiBackbone/Learning/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/AsiBackbone/Learning/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/AsiBackbone/Learning/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/AsiBackbone/Learning/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/AsiBackbone/Learning/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/AsiBackbone/Learning/compare/v1.8.0...v1.9.0
