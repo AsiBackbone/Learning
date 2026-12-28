@@ -1225,6 +1225,33 @@ Those pages cover authorization models, host-owned execution, where a governance
 
 Lead to Why an AI Tool Call Is a Proposal, Not Authority for the authority model, Agent and Tool Authorization Models and Host-Owned Execution for execution ownership, Your Security Check Passed. Then the World Changed. for the general time-of-check problem, and A Green CI Badge Does Not Prove Your .NET Package Is Trustworthy for what provenance can establish about pinned server packages.
 
+### 38. Your ASP.NET Core Request Timed Out. Did the Work Stop?
+
+- **Priority:** P1
+- **Level:** Intermediate
+- **Implementation issue:** [#586](https://github.com/AsiBackbone/Learning/issues/586)
+- **Publication:** [Published December 28, 2026](../docs/articles/2026/aspnet-core-request-timeout-does-not-stop-work.md)
+- **Permanent slug:** `aspnet-core-request-timeout-does-not-stop-work`
+
+#### Reader / search problem
+
+A client disconnects or a request timeout fires, and the logs suggest that the request is over, but a downstream call may still be running and holding resources. If several requests share one lookup, canceling one of them must not take the result away from the others. Which token belongs where, and how do you know that the work stopped?
+
+#### Existing Learning support
+
+- [Middleware Ordering Changes Behavior](../docs/aspnetcore/middleware-ordering-changes-behavior.md)
+- [Centralized Error Handling and Problem Details](../docs/aspnetcore/centralized-error-handling-and-problem-details.md)
+- [Task.Run Does Not Make ASP.NET Core Work Durable](../docs/articles/2026/task-run-does-not-make-aspnet-core-work-durable.md)
+- [Stop Creating an HttpClient for Every Request](../docs/articles/2026/stop-creating-httpclient-for-every-request.md)
+
+#### Article / curriculum distinction
+
+Those pages cover pipeline placement, error responses, background-work durability, and client lifetime. This article covers cancellation ownership: request-owned work with a propagated token and a dependency budget, shared work with an independent lifetime and cancelable waits, and what a deadline includes. It must not present open upstream issues as resolved or universal, prescribe one middleware order, treat cancellation as rollback, recommend `CancellationToken.None` as a general fix, or grow into a cache library.
+
+#### Natural deeper path
+
+Lead to Middleware Ordering Changes Behavior for placement, Centralized Error Handling and Problem Details for responses, Task.Run Does Not Make ASP.NET Core Work Durable for work that must survive the process, and A Payment API Timeout Leaves the Outcome Unknown for writes whose result was never confirmed.
+
 ---
 
 ## Promotion and Publication Workflow

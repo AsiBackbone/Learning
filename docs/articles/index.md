@@ -10,6 +10,7 @@ AsiBackbone Learning articles are standalone technical arguments written for dir
 
 | If you are interested in... | Start with |
 | --- | --- |
+| A client that gives up while the downstream call keeps running, `HttpContext.RequestAborted`, disconnects versus request timeouts versus dependency budgets versus host shutdown, passing a request's token to the work it owns, linked cancellation tokens, `Task.WaitAsync` canceling a wait and not the task, one read shared by several callers, whether rate-limiter queue time counts against a request timeout, and why a timed-out write has an unknown outcome | [Your ASP.NET Core Request Timed Out. Did the Work Stop?](2026/aspnet-core-request-timeout-does-not-stop-work.md) |
 | A repository test that passes on the EF Core InMemory provider although the row it saves breaks a foreign key, EF Core InMemory versus SQLite in memory, `Data Source=:memory:` connection lifetime, one database per test, asserting through a fresh context, a `HasMaxLength` limit that SQLite ignores and PostgreSQL enforces, and choosing a unit double, a relational database, or the deployed provider from the rule being tested | [Your EF Core InMemory Test Passed. What Did It Prove?](2026/ef-core-inmemory-test-what-it-proves.md) |
 | Checking one bounded mathematical argument written by someone else, the difference between a proof draft, passing finite checks, and independent review, open review scopes for Hilbert-space unfolding (RCDS-005), joint linear observations and common kernels (RCDS-006), and fixed points of the product endofunctor on sets (RCDS-003), naming the exact commit reviewed, and reporting supported, corrected, unresolved, or refuted outcomes with their limits | [Can You Independently Check a Mathematical Claim? An Open Call for RCDS Review](2026/rcds-independent-mathematical-review.md) |
 | An order and its lines saved with stock changes, whether to add `BeginTransactionAsync`, the transaction one `SaveChangesAsync` provides by default on a relational provider, partial state from two saves, lost updates that atomic saves do not prevent, set-based `ExecuteUpdateAsync` writes that cannot join a save, the smallest explicit transaction owned by one operation, reading committed state through a fresh context, context versus request versus transaction versus workflow lifetime, retrying execution strategies, and why a rollback cannot undo a remote call | [Do You Need an Explicit EF Core Transaction for This Save?](2026/when-explicit-ef-core-transaction-needed.md) |
@@ -71,6 +72,14 @@ Once released, that URL is treated as permanent. Reorganizing tutorials, archite
 The Learning site is the canonical publication host. Cross-posted copies should point back to the Learning article when the external platform supports canonical attribution.
 
 ## 2026 Archive
+
+### [Your ASP.NET Core Request Timed Out. Did the Work Stop?](2026/aspnet-core-request-timeout-does-not-stop-work.md)
+
+**Christopher D. Cavell** · **December 28, 2026**
+
+A client gives up on a slow stock lookup and the API notices, but the warehouse keeps working because nobody passed the cancellation on. This intermediate article separates four events that look like one: a caller stops waiting, cancellation is signaled, the running code observes it, and the outcome becomes known. It repairs a lookup owned by one request with that request's token and a separate dependency budget, then shares one lookup between callers so that each can cancel its own wait without canceling the read. It also shows how middleware placement decides whether queue time counts against a deadline, and closes with a table that matches kinds of work to owners, tokens, and evidence. The tests use real connections to Kestrel wherever a client disconnect is claimed.
+
+Permanent URL: `https://asibackbone.github.io/Learning/articles/2026/aspnet-core-request-timeout-does-not-stop-work.html`
 
 ### [Your EF Core InMemory Test Passed. What Did It Prove?](2026/ef-core-inmemory-test-what-it-proves.md)
 
