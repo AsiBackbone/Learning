@@ -19,9 +19,9 @@ x_hashtags:
 
 **Prerequisites:** Comfortable reading C#, `async` and `await`, and minimal API endpoints. Cancellation tokens, linked tokens, and shared tasks are explained as they appear. No AsiBackbone package or prior Learning material is required.
 
-**Sample scope:** The sample targets ASP.NET Core 10 and runs on Kestrel. Observations about middleware apply to version 10.0.16, the version tested. The stock system, tenants, and SKUs are fictional.
+**Sample scope:** The sample targets ASP.NET Core 10 and runs on Kestrel. Middleware behavior observed in the tests applies to version 10.0.16, the version tested; statements about other versions come from the linked reports and source. The stock system, tenants, and SKUs are fictional.
 
-**Verification:** The code in the [appendix](#appendix-complete-code) was compiled and run on December 28, 2026. All 35 test cases passed on three consecutive runs; the appendix records the [environment and commands](#environment-used-for-verification). Statements attributed to documentation reflect those pages when they were consulted for this article and, unless a named test covers them, were not separately tested.
+**Verification:** The code in the [appendix](#appendix-complete-code) was compiled and run on December 28, 2026. All 44 test cases passed on three consecutive runs; the appendix records the [environment and commands](#environment-used-for-verification). Statements attributed to documentation reflect those pages when they were consulted for this article and, unless a named test covers them, were not separately tested.
 
 **License:** Original prose is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), and original code examples are additionally offered under the [MIT License](https://opensource.org/license/mit), as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md). Third-party material, where identified, remains under its original license.
 
@@ -71,10 +71,10 @@ Several different causes can start the sequence:
 | Your code cancels an operation explicitly | Whichever token source you chose | The same |
 | The host begins to shut down | `IHostApplicationLifetime.ApplicationStopping`. In the tested configuration, a request in progress did not see `RequestAborted` at that point | That requests in progress have finished |
 
-The second row surprises people. In `ATimeoutSignalsTheTokenButDoesNotStopCodeThatIgnoresIt`, the timeout fires, the endpoint carries on, and the client receives `200 OK` with a normal body. The middleware writes its timeout response, `504` by default, only when all of these hold:
+The second row surprises people. In `ATimeoutSignalsTheTokenButDoesNotStopCodeThatIgnoresIt`, the timeout fires, the endpoint carries on, and the client receives `200 OK` with a normal body. The middleware replaces `RequestAborted` with a linked token, which is signaled by either the original request token or its own timeout. In the [10.0.16 source](https://github.com/dotnet/aspnetcore/blob/v10.0.16/src/Http/Http/src/Timeouts/RequestTimeoutsMiddleware.cs), it writes its timeout response, `504` by default, only when all of these hold:
 
 - an `OperationCanceledException` reaches it;
-- at that moment, its linked token is signaled and the original request token is not; and
+- at that moment, the linked token is signaled and the original request token is not; and
 - the response has not started.
 
 The middleware checks states, as the code later in this article does. It does not establish which operation or token caused the exception. It also does nothing at all while a debugger is attached, so test timeouts without one.
@@ -104,6 +104,8 @@ app.MapGet("/stock/{tenant}/{sku}", async (
 });
 ```
 
+The tenant here is only a value from the route. It is not evidence that the caller may see that tenant's stock, and a real endpoint must check that first.
+
 `StockReader` adds a second reason to stop. The API is willing to wait two seconds, say, for the warehouse, even when the client would wait longer:
 
 ```csharp
@@ -129,12 +131,12 @@ public async Task<StockLevel> ReadAsync(StockKey key, CancellationToken requestT
 Three details carry the design:
 
 - **The linked token signals cancellation for either reason.** The warehouse client needs only one token and does not need to know why it was signaled. It still has to observe the token and respond.
-- **The catch checks which source fired.** An `OperationCanceledException` alone does not say. If the budget ran out, the caller gets a `WarehouseBudgetExceededException`, a type of its own, so that a `TimeoutException` raised inside the dependency is not mistaken for this budget. If the request ended, the cancellation passes through unchanged. If both were signaled, this code treats it as the request ending. That is a policy based on what the sources say when the exception is caught. It does not prove which source caused the exception, or which came first. If the dependency cancels for a reason of its own just as the budget runs out, this code reports a timeout.
+- **The catch checks which source fired.** An `OperationCanceledException` alone does not say. If the budget ran out, the caller gets a `WarehouseBudgetExceededException`. It derives from `TimeoutException` but can be caught separately, so a plain `TimeoutException` raised inside the dependency is not mistaken for this budget. Code that catches `TimeoutException` still catches both. If the request ended, the cancellation passes through unchanged. If both were signaled, this code treats it as the request ending. That is a policy based on what the sources say when the exception is caught. It does not prove which source caused the exception, or which came first. If the dependency cancels for a reason of its own just as the budget runs out, this code reports a timeout.
 - **You dispose the sources you created.** The request's token belongs to the server.
 
-Add a separate budget when you can say what it protects, such as leaving time for a fallback or limiting how long a slow dependency holds your resources. `HttpClient` has a [`Timeout`](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpclient.timeout) of its own, 100 seconds by default. Left in place, whichever limit comes first normally ends the local call, and the exception may not say which one it was. Every read in this sample already has a budget, so its registration code turns the client's timeout off and rejects a budget that is not finite and positive. If you keep the client's timeout instead, make it longer than your budgets.
+Add a separate budget when you can say what it protects, such as leaving time for a fallback or limiting how long a slow dependency holds your resources. `HttpClient` has a [`Timeout`](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpclient.timeout) of its own, 100 seconds by default. Left in place, it would be a second deadline, and whichever came first would normally end the local call. `StockReader` and the shared lookup below already own their deadlines, so the sample's registration code turns the client's timeout off and rejects a budget that is zero, negative, infinite, or too long for a timer. The deliberately broken endpoint bypasses both, so it has no limit at all. Do not turn the timeout off for a client whose other callers have no deadline of their own. If you keep it, make it longer than your budgets.
 
-The `504` in the endpoint is this application's decision, not a rule about cancellation. The sample sets no request timeout of its own. If you add one, make it longer than the warehouse budget, or the request will usually end before this answer can be sent.
+The `504` in the endpoint is this application's decision, not a rule about cancellation. The sample sets no request timeout of its own. If you add one, make it longer than the warehouse budget by enough to clean up and send this answer.
 
 With the token passed along, `RepairedEndpointCarriesTheCancellationToTheWarehouse` shows the disconnect reaching the warehouse process.
 
@@ -204,10 +206,10 @@ The same trap is easy to miss in reverse. Using `WaitAsync` on work that only on
 
 ### What the shared read's owner must handle
 
-- **A limit.** Every caller may leave, so the producer cannot rely on them to end it. `AnAbandonedProducerStillEndsAtItsOwnBudgetAndRecordsWhy` covers this. The budget starts when the producer is created, so time spent waiting for a thread counts. It is cooperative too: `ASourceThatIgnoresItsTokenOutlivesTheBudget` shows the entry staying in place until the source returns, and disposal would wait just as long.
-- **Failure.** If everyone has left, nobody awaits the task. The producer records its own failure, so there is a last-resort log entry: a warning when its own budget runs out and an error for anything unexpected, including a timeout raised inside the dependency or a failure that arrives during shutdown. Callers who are still waiting receive the exception too, so one failure may be logged twice. Logging an exception does not mark the faulted task as observed, which is what the small `ContinueWith` is for. Without it, an experiment with an abandoned, failing read raised `TaskScheduler.UnobservedTaskException`. It is a safeguard, not a substitute for something that owns the work and waits for it, which is the lookup's job here.
+- **A limit.** Every caller may leave, so the producer cannot rely on them to end it. `AnAbandonedProducerStillEndsAtItsOwnBudgetAndRecordsWhy` covers this. The budget starts when the producer is created, so time spent waiting for a thread counts. It is a deadline for requesting cancellation, not a promise that the read has finished by then. The producer still has to run, observe the token, and end. `ASourceThatIgnoresItsTokenOutlivesTheBudget` shows the entry staying in place until the source returns.
+- **Failure.** If everyone has left, nobody awaits the task. The producer records its own failure, so there is a last-resort log entry: a warning when its own budget runs out and an error for anything unexpected, including a timeout raised inside the dependency or a failure that arrives during shutdown. As in `StockReader`, this sorting goes by state and can be wrong in a race: an unrelated cancellation that arrives after the budget has expired is recorded as the budget, and one that arrives after disposal has begun is taken for shutdown and not recorded. Callers who are still waiting receive the exception too, so one failure may be logged twice. Logging an exception does not mark the faulted task as observed, which is what the small `ContinueWith` is for. Without it, an experiment with an abandoned, failing read raised `TaskScheduler.UnobservedTaskException`. It is a safeguard, not a substitute for something that owns the work and waits for it, which is the lookup's job here.
 - **Cleanup.** The entry is removed in a `finally` block, so a failed read is not handed to the next caller.
-- **Shutdown.** Disposing the lookup cancels the remaining reads and waits for them. If a read's budget has run out as well, the sample treats it as shutdown and logs nothing. In this sample, disposal is the only shutdown signal. The container disposes the singletons it created late in a normal shutdown, which can be well after `ApplicationStopping`, because the server first lets requests in progress finish. If shared reads should stop sooner, connect the producer to `ApplicationStopping` as well. A crash or a forced exit gives no opportunity to clean up.
+- **Shutdown.** Disposing the lookup cancels the remaining reads and waits for them. If a read's budget has run out as well, the sample treats it as shutdown and logs nothing. In this sample, disposal is the only shutdown signal. The container disposes the singletons it created late in a normal shutdown, which can be well after `ApplicationStopping`, because the server first waits for requests in progress, for up to the host's [shutdown timeout](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/host/generic-host), 30 seconds by default. The lookup's own disposal has no such limit: if a source ignores its token, disposal waits for it. You can connect the producer to `ApplicationStopping` to stop shared reads sooner, but that also cancels reads for requests the server is still trying to finish. A crash or a forced exit gives no opportunity to clean up.
 - **Isolation.** The key includes the tenant. Anything that changes the answer, or who may see it, must be part of the key, and each caller must be authorized before it joins. This sample does not authorize anyone.
 - **Nothing borrowed from the first request.** The producer can outlive the request that started it, so it must not use that request's `HttpContext`, scoped `DbContext`, or user. Pass plain values, as the key does here. `Task.Run` also carries over ambient `AsyncLocal` state, such as the current trace activity and logging scopes, so the shared read may appear in traces and logs under the first caller.
 
@@ -239,7 +241,7 @@ flowchart LR
     end
 ```
 
-With the queue **inside** the deadline, the timeout middleware runs before the rate limiter, so waiting and running share one budget. The timeout can expire before the endpoint has started. With the queue **outside** it, the limiter runs first and the budget starts only when the endpoint can run. A request can then wait much longer than its "timeout" and still succeed.
+With the queue **inside** the deadline, the timeout middleware runs before the rate limiter, so waiting and running share one budget. The timeout can expire before the endpoint has started. With the queue **outside** it, the limiter runs first and the budget starts only when the request leaves the queue and reaches the timeout middleware. A request can then wait much longer than its "timeout" and still succeed.
 
 Neither is the right order for every application. Putting the queue inside covers something close to what the client experiences on this server. Leaving it outside covers only what runs after the wait. In both cases, expiry requests cancellation; it does not force the endpoint to stop or to release what it holds. The two orders answer different questions, so choose one on purpose, name it accordingly, and measure queue time and execution time separately.
 
@@ -311,7 +313,7 @@ From the folder that contains `global.json`:
 dotnet test --project Tests/Stock.Tests.csproj
 ```
 
-It reported 35 passing cases, from 32 test methods, two of them theories with two and three cases. The result was the same on three consecutive runs. Run it without a debugger, because the timeout middleware does nothing while one is attached.
+It reported 44 passing cases, from 35 test methods, four of them theories. The result was the same on three consecutive runs. Run it without a debugger, because the timeout middleware does nothing while one is attached.
 
 Most tests wait on gates that the test controls, or on a fake clock. The request timeout middleware uses real time, so those tests use a real 200 millisecond budget, and one confirms that its request is in the limiter's queue, then waits three times that long to show that queue time was not counted. A 20-second watchdog bounds each guarded wait. It does not bound cleanup, so tests whose work ignores cancellation release that work in a `finally` block.
 
@@ -402,12 +404,18 @@ public sealed class WarehouseClient(IHttpClientFactory clients) : IStockSource
     public async Task<StockLevel> ReadAsync(
         StockKey key, CancellationToken cancellationToken = default)
     {
+        string path = $"stock/{Segment(key.TenantId)}/{Segment(key.Sku)}";
         HttpClient http = clients.CreateClient(ClientName);
-        string path = $"stock/{Uri.EscapeDataString(key.TenantId)}/{Uri.EscapeDataString(key.Sku)}";
 
         return await http.GetFromJsonAsync<StockLevel>(path, cancellationToken)
             ?? throw new InvalidOperationException("The warehouse returned an empty body.");
     }
+
+    // Escaping leaves "." and ".." unchanged, and URI resolution would then rewrite the path.
+    private static string Segment(string value) =>
+        value is "" or "." or ".."
+            ? throw new ArgumentException("A tenant or SKU cannot be empty, \".\", or \"..\".", nameof(value))
+            : Uri.EscapeDataString(value);
 }
 ```
 
@@ -546,7 +554,8 @@ public sealed partial class SharedStockLookup(
         lock (gate)
         {
             // Every caller of DisposeAsync waits for the same shutdown.
-            // CancelAsync runs callbacks on other threads, so none of them runs while the lock is held here.
+            // CancelAsync hands registered callbacks to other threads instead of running them on this one,
+            // so a callback that needs the lock waits until disposal has been assigned.
             disposal ??= StopAsync([.. inFlight.Values]);
             return new ValueTask(disposal);
         }
@@ -625,20 +634,19 @@ namespace Stock;
 
 public static class StockServices
 {
-    // End warehouseAddress with a slash. Without it, a base path such as /v1 is dropped
-    // when the relative "stock/..." path is resolved.
     public static IServiceCollection AddStock(
         this IServiceCollection services, Uri warehouseAddress, TimeSpan readBudget, TimeSpan sharedBudget)
     {
-        // Also rejects Timeout.InfiniteTimeSpan, which is negative.
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(readBudget, TimeSpan.Zero);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(sharedBudget, TimeSpan.Zero);
+        RequireUsableAddress(warehouseAddress);
+        RequireUsableBudget(readBudget);
+        RequireUsableBudget(sharedBudget);
 
         services.AddHttpClient(WarehouseClient.ClientName, http =>
         {
             http.BaseAddress = warehouseAddress;
 
-            // Every read already has a budget. A second, hidden limit would only blur the cause.
+            // StockReader and SharedStockLookup own the deadlines, so this client does not add another.
+            // Do not copy this for a caller that has no deadline of its own.
             http.Timeout = Timeout.InfiniteTimeSpan;
         });
         services.TryAddSingleton(TimeProvider.System);
@@ -657,10 +665,31 @@ public static class StockServices
             provider.GetRequiredService<ILogger<SharedStockLookup>>()));
         return services;
     }
+
+    // Resolving "stock/..." against a base address drops its query, its fragment,
+    // and anything after the last slash of its path.
+    private static void RequireUsableAddress(Uri address)
+    {
+        if (!address.IsAbsoluteUri || !address.AbsolutePath.EndsWith('/')
+            || address.Query.Length > 0 || address.Fragment.Length > 0)
+        {
+            throw new ArgumentException(
+                "Use an absolute address that ends with a slash and has no query or fragment.", nameof(address));
+        }
+    }
+
+    private static void RequireUsableBudget(TimeSpan budget)
+    {
+        // Also rejects Timeout.InfiniteTimeSpan, which is negative.
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(budget, TimeSpan.Zero);
+
+        // The constructor rejects a delay longer than a timer supports. Better here than on the first read.
+        new CancellationTokenSource(budget).Dispose();
+    }
 }
 ```
 
-An application registers the pieces with `AddStock`, choosing both budgets, and maps the repaired endpoint with `MapStock`. `MapBrokenStock` exists only for the tests. **Neither endpoint authorizes the caller:** both trust the tenant in the route. Add authorization before using this pattern with real data. The durations here are examples:
+An application registers the pieces with `AddStock`, choosing both budgets, and maps the repaired endpoint with `MapStock`. `MapBrokenStock` exists only for the tests. **Neither endpoint authorizes the caller:** both trust the tenant in the route. Add authorization before using this pattern with real data. `AddStock` also rejects a warehouse address that would lose part of itself when the relative path is added, and `WarehouseClient` rejects a tenant or SKU that is empty, `.`, or `..`, because escaping does not stop those from changing the path. The durations here are examples:
 
 ```csharp
 builder.Services.AddStock(
@@ -972,7 +1001,7 @@ public sealed class StockReaderTests
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(2);
 
     [Fact]
-    public async Task AnExhaustedBudgetCancelsTheReadAndIsReportedAsATimeout()
+    public async Task AnExhaustedBudgetCancelsTheReadAndIsReportedAsABudgetExceeded()
     {
         var time = new FakeTimeProvider();
         var source = new GatedSource();
@@ -985,7 +1014,7 @@ public sealed class StockReaderTests
     }
 
     [Fact]
-    public async Task ACanceledCallerIsReportedAsCancellationNotAsATimeout()
+    public async Task ACanceledCallerIsReportedAsCancellationNotAsABudgetExceeded()
     {
         using var caller = new CancellationTokenSource();
         var source = new GatedSource();
@@ -1014,7 +1043,7 @@ public sealed class StockReaderTests
     }
 
     [Fact]
-    public async Task ACancellationFromSomewhereElseIsNotReportedAsATimeout()
+    public async Task ACancellationFromSomewhereElseIsNotReportedAsABudgetExceeded()
     {
         var source = new GatedSource();
         Task<StockLevel> read = new StockReader(source, new FakeTimeProvider(), Budget).ReadAsync(Key, Ct);
@@ -1277,6 +1306,28 @@ public sealed class SharedStockLookupTests
     }
 
     [Fact]
+    public async Task ACancellationCallbackCanCallBackIntoTheLookup()
+    {
+        var source = new GatedSource();
+        SharedStockLookup lookup = Lookup(source);
+        Task<StockLevel> waiter = lookup.GetAsync(Key, Ct);
+        await source.Started.Guarded();
+        var reentered = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        source.SeenToken.Register(() =>
+        {
+            // Both calls take the lock. Awaiting disposal here would wait for itself.
+            _ = lookup.InFlightCount;
+            reentered.TrySetResult(lookup.DisposeAsync().AsTask());
+        });
+
+        Task outer = lookup.DisposeAsync().AsTask();
+
+        Assert.Same(outer, await reentered.Task.Guarded());
+        await outer.Guarded();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiter.Guarded());
+    }
+
+    [Fact]
     public async Task ASourceThatAnswersOrThrowsAtOnceLeavesNoEntryBehind()
     {
         await using SharedStockLookup answers = Lookup(new ImmediateSource(() => new StockLevel("A-1", 7)));
@@ -1316,26 +1367,55 @@ public sealed class SharedStockLookupTests
         Assert.Equal(Timeout.InfiniteTimeSpan, http.Timeout);
     }
 
+    public static TheoryData<TimeSpan> UnusableBudgets =>
+        [TimeSpan.Zero, Timeout.InfiniteTimeSpan, TimeSpan.MaxValue];
+
     [Theory]
-    [InlineData(0, 1000)]
-    [InlineData(1000, 0)]
-    [InlineData(1000, Timeout.Infinite)]
-    public void RegistrationRejectsABudgetThatIsNotFiniteAndPositive(int readMilliseconds, int sharedMilliseconds)
+    [MemberData(nameof(UnusableBudgets))]
+    public void RegistrationRejectsAnUnusableBudget(TimeSpan unusable)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ServiceCollection().AddStock(
-            new Uri("http://warehouse.example/"),
-            TimeSpan.FromMilliseconds(readMilliseconds),
-            TimeSpan.FromMilliseconds(sharedMilliseconds)));
+        var address = new Uri("http://warehouse.example/");
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ServiceCollection().AddStock(address, unusable, Budget));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ServiceCollection().AddStock(address, Budget, unusable));
+    }
+
+    [Theory]
+    [InlineData("relative/")]
+    [InlineData("http://warehouse.example/v1")]
+    [InlineData("http://warehouse.example/?region=north")]
+    [InlineData("http://warehouse.example/#stock")]
+    public void RegistrationRejectsAnAddressThatWouldLosePartOfItself(string address)
+    {
+        Assert.Throws<ArgumentException>(() => new ServiceCollection().AddStock(
+            new Uri(address, UriKind.RelativeOrAbsolute), Budget, Budget));
+    }
+
+    [Theory]
+    [InlineData("..", "A-1")]
+    [InlineData("north", "..")]
+    [InlineData(".", "A-1")]
+    [InlineData("", "A-1")]
+    public async Task TheWarehouseClientRejectsAKeyThatWouldChangeThePath(string tenant, string sku)
+    {
+        var services = new ServiceCollection();
+        services.AddStock(new Uri("http://warehouse.example/"), Budget, Budget);
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        IStockSource warehouse = provider.GetRequiredService<IStockSource>();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => warehouse.ReadAsync(new StockKey(tenant, sku), Ct));
     }
 
     [Fact]
-    public async Task TheBudgetStartsBeforeTheProducerIsScheduled()
+    public async Task TheBudgetCanExpireWithoutWaitingForTheSourceToStart()
     {
         var source = new GatedSource();
         await using SharedStockLookup lookup = Lookup(source);
         Task<StockLevel> waiter = lookup.GetAsync(Key, Ct);
 
-        // Deliberately does not wait for the source to start.
+        // The source may or may not have started. The result must be the same.
         time.Advance(Budget);
 
         await Assert.ThrowsAsync<WarehouseBudgetExceededException>(() => waiter.Guarded());
