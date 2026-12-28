@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "account": "jackdaw-patio",
-  "cursorSha": "456a7eb4aa5e6e0e6406e13896b2e8cfb820c58c",
+  "cursorSha": "0e03be927725447df2b4327b86ec6db21f5ccbe8",
   "receipts": {
     "https://asibackbone.github.io/Learning/articles/2026/validate-ai-tool-call-before-execution.html": {
       "sourceBlobSha": "95c90751f6ee686961e8c82e83f857598838e6a6",
@@ -177,6 +177,11 @@
       "sourceBlobSha": "afcb857e26582f4e19cde1930e9ad4a09651c9c0",
       "postId": "2136076676345831763",
       "postedAtUtc": "2026-12-24T12:29:00.8454871+00:00"
+    },
+    "https://asibackbone.github.io/Learning/articles/2026/aspnet-core-request-timeout-does-not-stop-work.html": {
+      "sourceBlobSha": "1fdddc3da6aaeb58a34fe43ea646294a34e54e8d",
+      "postId": "2137597155363651817",
+      "postedAtUtc": "2026-12-28T17:10:51.2912436+00:00"
     }
   },
   "deferredPublications": {}
