@@ -1,5 +1,7 @@
 - name: Articles
   href: index.md
+- name: Your ASP.NET Core Request Timed Out. Did the Work Stop?
+  href: 2026/aspnet-core-request-timeout-does-not-stop-work.md
 - name: Your EF Core InMemory Test Passed. What Did It Prove?
   href: 2026/ef-core-inmemory-test-what-it-proves.md
 - name: "Can You Independently Check a Mathematical Claim? An Open Call for RCDS Review"
