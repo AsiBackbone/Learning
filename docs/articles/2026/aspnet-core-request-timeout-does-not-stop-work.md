@@ -227,17 +227,11 @@ It depends on which middleware is on the outside:
 flowchart LR
     subgraph outside["Queue outside the deadline"]
         direction LR
-        B1["Wait in queue"] --> B2
-        subgraph spanB["Timeout can expire anywhere in here"]
-            B2["Endpoint runs"]
-        end
+        B1["Wait in queue"] --> B2["Timeout starts"] --> B3["Endpoint runs"]
     end
     subgraph inside["Queue inside the deadline"]
         direction LR
-        subgraph spanA["Timeout can expire anywhere in here"]
-            direction LR
-            A1["Wait in queue"] --> A2["Endpoint runs"]
-        end
+        A1["Timeout starts"] --> A2["Wait in queue"] --> A3["Endpoint runs"]
     end
 ```
 
