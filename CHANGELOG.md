@@ -10,6 +10,10 @@ Learning releases are archival and citation snapshots of educational material. T
 
 - Published [Your ASP.NET Core Request Timed Out. Did the Work Stop?](docs/articles/2026/aspnet-core-request-timeout-does-not-stop-work.md) (#586), an intermediate standalone article on who owns cancellation. It separates ending a caller's wait, signaling cancellation, observing it, and knowing the outcome; repairs a request-owned lookup with the request's token and a dependency budget; shares one lookup between callers so that canceling one wait does not cancel the read; and shows how the order of request timeouts and rate limiting decides whether queue time counts. Two open ASP.NET Core reports are cited as dated motivation, not as settled behavior. The fictional example has 38 xUnit v3 test methods (51 cases), using real Kestrel connections for client disconnects. It was compiled with .NET SDK 10.0.405 (runtime 10.0.16) on Linux x64 with warnings as errors (`latest-recommended`), and all cases passed on three consecutive runs. The article backlog records candidate 38 as published, and the Middleware Ordering Changes Behavior tutorial links to the article from its related content.
 
+### Changed
+
+- Pointed the two RCDS review requests, [Independent Review Requested for RCDS-005](docs/getting-started/rcds-005-independent-review-request.md) and [Can You Independently Check a Mathematical Claim?](docs/articles/2026/rcds-independent-mathematical-review.md), to RCDS issue #21 for RCDS-005 offers and reports, because Organization Discussion #89 was deleted. The review scopes and pinned snapshots are unchanged.
+
 ## [1.12.0] - 2026-12-25
 
 ### Added

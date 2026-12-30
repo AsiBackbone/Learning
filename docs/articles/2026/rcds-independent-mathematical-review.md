@@ -131,7 +131,7 @@ An isomorphism to one's image under $P$ does not automatically establish an init
 3. Reconstruct the argument, check assumptions and source locators, or reproduce finite checks as applicable. Describe exactly what was checked.
 4. Post the review report or a link to it in the corresponding RCDS tracking issue. Please identify the outcome and limitations, not just whether the text looks plausible.
 
-If you prefer to begin by discussing a potential scope, the existing [AsiBackbone Organization Discussion #89](https://github.com/orgs/AsiBackbone/discussions/89) and the [original RCDS-005 review invitation](../../getting-started/rcds-005-independent-review-request.md) provide the context for the community process. The three RCDS issues remain the execution records for their respective independent reviews.
+If you prefer to begin by discussing a potential scope, ask in the tracking issue for that investigation; for RCDS-005 that is [RCDS issue #21](https://github.com/cdcavell/RCDS/issues/21). The [original RCDS-005 review invitation](../../getting-started/rcds-005-independent-review-request.md) gives its scopes and context. The three RCDS issues remain the execution records for their respective independent reviews.
 
 ### Suggested review report
 
@@ -198,4 +198,4 @@ Thank you for considering an independent contribution. A careful correction is j
 
 ---
 
-**AI assistance:** Prepared with OpenAI ChatGPT assistance at Christopher D. Cavell's request; Anthropic Claude checked its links and RCDS references against the cited commit and prepared it for publication; OpenAI ChatGPT then reviewed the proposed publication and clarified its approval, review-snapshot, and reproduction guidance. The maintainer is responsible for review and publication. The drafting of this invitation is not an independent mathematical review of any RCDS investigation.
+**AI assistance:** Prepared with OpenAI ChatGPT assistance at Christopher D. Cavell's request; Anthropic Claude checked its links and RCDS references against the cited commit and prepared it for publication; OpenAI ChatGPT then reviewed the proposed publication and clarified its approval, review-snapshot, and reproduction guidance. Anthropic Claude updated the reporting route on December 30, 2026. The maintainer is responsible for review and publication. The drafting of this invitation is not an independent mathematical review of any RCDS investigation.
