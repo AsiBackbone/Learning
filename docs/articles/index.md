@@ -78,7 +78,7 @@ The Learning site is the canonical publication host. Cross-posted copies should 
 
 **Christopher D. Cavell** · **December 30, 2026**
 
-An archive view needs deleted documents, so a developer lifts the EF Core query filters, and another tenant's documents appear with them. A test with one tenant passes anyway. This intermediate article separates three questions that the filters blur: what is visible by default, whose row it is, and whether the caller may use the operation. It lifts one named filter and keeps the other on EF Core 10, shows the contained bypass for older versions, and takes the tenant from trusted context that fails closed. It then maps which access paths the filters reach, shows a join that hides a missing filter, and protects writes separately. The tests use two tenants on SQLite, and five deliberate mistakes confirm that they notice.
+An archive view needs deleted documents, so a developer lifts the EF Core query filters, and another tenant's documents appear with them. A test with one tenant passes anyway. This intermediate article separates three questions that the filters blur: what is visible by default, whose row it is, and whether the caller may use the operation. It lifts one named filter and keeps the other on EF Core 10, shows the contained bypass for older versions, and takes the tenant from trusted context that fails closed. It then maps which access paths the filters reach, shows a join that hides a missing filter, and protects writes separately. The tests use two tenants on SQLite, and seven deliberate mistakes confirm that they notice.
 
 Permanent URL: `https://asibackbone.github.io/Learning/articles/2026/ef-core-query-filters-soft-delete-tenant-isolation.html`
 
