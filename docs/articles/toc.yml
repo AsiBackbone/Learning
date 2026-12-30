@@ -1,5 +1,7 @@
 - name: Articles
   href: index.md
+- name: Your EF Core Query Filter Hides Deleted Rows. Does It Still Isolate Tenants?
+  href: 2026/ef-core-query-filters-soft-delete-tenant-isolation.md
 - name: Your ASP.NET Core Request Timed Out. Did the Work Stop?
   href: 2026/aspnet-core-request-timeout-does-not-stop-work.md
 - name: Your EF Core InMemory Test Passed. What Did It Prove?
