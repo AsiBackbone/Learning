@@ -320,7 +320,7 @@ They have limits. They describe these queries and commands, on SQLite, in an app
 3. List the entity types that hold tenant data and have no tenant filter, starting with children of a filtered parent. Check that EF Core's warning about required navigations is not being filtered out of your logs, and look for it.
 4. Add a second tenant to your test data, with active and deleted rows in both.
 5. Test a caller with no membership, a tenant the caller does not belong to, an ambiguous choice, and tenant claims from an identity you do not trust. Each should be refused before a query runs.
-6. Review writes, direct SQL, and set-based commands separately. For each one, say what checks ownership. Then search for `FindAsync`, `GetDatabaseValuesAsync`, and `ReloadAsync`, and say what establishes that the row still belongs to the tenant and may be shown.
+6. Review writes, direct SQL, and set-based commands separately. For each one, say what checks ownership. Then search for `FindAsync`, `GetDatabaseValuesAsync`, and `ReloadAsync`, and their synchronous forms `Find`, `GetDatabaseValues`, and `Reload`, and say what establishes that the row still belongs to the tenant and may be shown.
 7. When a result is unclear, read the generated SQL. Do not log real tenant data or parameter values to do it.
 8. If you target a newer EF Core version than the one you tested, rerun the two-tenant tests on it.
 
