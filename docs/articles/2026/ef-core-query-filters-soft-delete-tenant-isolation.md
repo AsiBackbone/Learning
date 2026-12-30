@@ -23,7 +23,7 @@ x_hashtags:
 
 **Production note:** Before relying on a design like this in production, test it with your own database, sign-in, and connection or context pooling.
 
-**Verification:** The code in the [appendix](#appendix-complete-code) was compiled and run on December 30, 2026. All 47 test cases on EF Core 10 and both tests on EF Core 9 passed on three consecutive runs, and the same 47 cases passed on EF Core 11; the appendix records the [environment and commands](#environment-used-for-verification). These are the article's own results, and the appendix has the code needed to repeat them. Seven deliberate mistakes were then introduced one at a time, and [each made at least one test fail](#do-the-tests-notice). Statements attributed to documentation reflect those pages when they were consulted for this article and, unless a named test covers them, were not separately tested.
+**Verification:** The code in the [appendix](#appendix-complete-code) was compiled and run on December 30, 2026. All 48 test cases on EF Core 10 and both tests on EF Core 9 passed on three consecutive runs, and the same 48 cases passed on EF Core 11; the appendix records the [environment and commands](#environment-used-for-verification). These are the article's own results, and the appendix has the code needed to repeat them. Seven deliberate mistakes were then introduced one at a time, and [each made at least one test fail](#do-the-tests-notice). Statements attributed to documentation reflect those pages when they were consulted for this article and, unless a named test covers them, were not separately tested.
 
 **License:** Original prose is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), and original code examples are additionally offered under the [MIT License](https://opensource.org/license/mit), as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md). Third-party material, where identified, remains under its original license.
 
@@ -129,7 +129,7 @@ public IQueryable<Document> ArchivedDocuments() =>
 
 Returning `IQueryable` keeps the example short, but it hands callers a query whose filters are already lifted. The restored predicate protects the documents only. If a caller joins another entity type to the query, that type's filter is lifted as well, and nothing puts it back. In an application, keep the permission check, the whole query, and its execution inside one store method, as `ListArchivedAsync` does.
 
-This is a bridge, not a destination. According to Microsoft's [release table](https://learn.microsoft.com/en-us/ef/core/what-is-new/), support for EF Core 8 and 9 ended on November 10, 2026. EF Core 10, a long-term support release, and EF Core 11, the newest release when this was written, are both supported until November 2028. For EF Core 10, Microsoft's pages differ on the day: that table says November 10, while the [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core) says November 14 for .NET 10. Plan for the earlier date.
+This is a bridge, not a destination. According to Microsoft's [release table](https://learn.microsoft.com/en-us/ef/core/what-is-new/), support for EF Core 8 and 9 ended on November 10, 2026. EF Core 10, a long-term support release, and EF Core 11, the newest release when this was written, are both supported until November 2028.
 
 ## Where the Tenant Comes From
 
@@ -250,6 +250,18 @@ int rows = await db.Documents
 return rows == 1;
 ```
 
+If you do need a permanent delete, scope it the same way:
+
+```csharp
+// Set-based delete: ownership is part of the DELETE statement itself.
+int rows = await db.Documents
+    .Where(d => d.Id == id && d.TenantId == db.Scope.TenantId)
+    .ExecuteDeleteAsync(cancellationToken);
+return rows == 1;
+```
+
+The store leaves this out, because its documents are archived, not deleted. `AScopedDeleteRemovesOnlyTheCallersActiveDocument` tests the query. It leaves Birch's document alone, and also Alder's archived one, because the visibility filter still applies. Purging an archive would mean lifting `NotDeleted` by name.
+
 `AnotherTenantsDocumentIsNotModified` tries to rename and archive Birch's budget from Alder's scope. Both return `false`, and the stored row, read afterward with a direct query and through a fresh context, is unchanged. An endpoint can answer both "it does not exist" and "it is not yours" with the same `404`, so that it does not confirm which IDs exist elsewhere.
 
 ### The tracked write has an assumption
@@ -299,7 +311,7 @@ Filters are also not the only way to build this:
 
 A green test means more if you have seen it fail for the right reason. Each of these changes was made alone, in a copy of the sample:
 
-| Mistake | Change to the appendix code | Failing cases, of 47 |
+| Mistake | Change to the appendix code | Failing cases, of 48 |
 | --- | --- | --- |
 | Archive view lifts every filter | `ListArchivedAsync`: call `IgnoreQueryFilters()` without names | 1 |
 | Permission is not checked | `ListArchivedAsync`: replace the condition with one that is never true, `db.Scope.TenantId == 0` | 1 |
@@ -379,9 +391,9 @@ dotnet test --project Tests/Documents.Tests.csproj
 dotnet test --project OlderVersion/Documents.OlderVersion.csproj
 ```
 
-The first reported 47 passing cases, from 38 test methods, two of them theories. The second reported 2 passing tests. Both results were the same on three consecutive runs on December 30, 2026.
+The first reported 48 passing cases, from 39 test methods, two of them theories. The second reported 2 passing tests. Both results were the same on three consecutive runs on December 30, 2026.
 
-For the EF Core 11 run, a copy of the application and main test projects used SDK 11.0.101 with runtime 11.0.1. Three things were changed in the copy: the SDK version in `global.json` to `11.0.100`, the target framework to `net11.0`, and the two EF Core packages to 11.0.1. The C# source was the same, and all 47 cases passed on three consecutive runs.
+For the EF Core 11 run, a copy of the application and main test projects used SDK 11.0.101 with runtime 11.0.1. Three things were changed in the copy: the SDK version in `global.json` to `11.0.100`, the target framework to `net11.0`, and the two EF Core packages to 11.0.1. The C# source was the same, and all 48 cases passed on three consecutive runs.
 
 ### Project files
 
@@ -1102,13 +1114,24 @@ public class CallerScopeTests
     [Fact]
     public void ClaimsOfAnotherAuthenticatedIdentityAreIgnored()
     {
-        // Signed in to Alder by the application, and also authenticated by something else.
-        ClaimsPrincipal user = Callers.User([Seed.Alder], []);
-        user.AddIdentities(Callers.User(
-            [Seed.Birch], [Seed.Alder, Seed.Birch], authenticationType: "Partner").Identities);
-
+        // Signed in to Alder by the application, and also authenticated by something else,
+        // which claims Birch membership and archive permission in both tenants.
+        ClaimsPrincipal user = WithSecondIdentity("Partner");
         Assert.Null(CallerScope.FromAuthenticated(user, "2"));
         Assert.False(CallerScope.FromAuthenticated(user, "1")!.CanViewArchive);
+
+        // The same claims are accepted from the trusted type, so only the type made a difference.
+        ClaimsPrincipal trusted = WithSecondIdentity(CallerScope.TrustedAuthenticationType);
+        Assert.True(CallerScope.FromAuthenticated(trusted, "2")!.CanViewArchive);
+        Assert.True(CallerScope.FromAuthenticated(trusted, "1")!.CanViewArchive);
+
+        static ClaimsPrincipal WithSecondIdentity(string authenticationType)
+        {
+            ClaimsPrincipal user = Callers.User([Seed.Alder], []);
+            user.AddIdentities(Callers.User(
+                [Seed.Birch], [Seed.Alder, Seed.Birch], authenticationType).Identities);
+            return user;
+        }
     }
 
     [Fact]
@@ -1378,6 +1401,27 @@ public class WriteTests
         await using DocumentContext fresh = database.NewContext(Callers.Member(Seed.Birch));
         Document row = Assert.Single(await new DocumentStore(fresh).ListActiveAsync(Ct));
         Assert.Equal((Seed.BirchBudget, "Birch budget"), (row.Id, row.Title));
+    }
+
+    [Fact]
+    public async Task AScopedDeleteRemovesOnlyTheCallersActiveDocument()
+    {
+        await using TestDatabase database = await TestDatabase.CreateWithTwoTenantsAsync();
+        await using DocumentContext db = database.NewContext(Callers.Member(Seed.Alder));
+
+        Assert.Equal(0, await DeleteAsync(Seed.BirchBudget));
+        Assert.Equal(0, await DeleteAsync(Seed.AlderOldPlan)); // Archived, so still filtered.
+        Assert.Equal(1, await DeleteAsync(Seed.AlderBudget));
+
+        Assert.Equal(
+            [Seed.AlderRoster, Seed.AlderOldPlan,
+             Seed.BirchBudget, Seed.BirchOldPlan, Seed.BirchOldMenu],
+            await db.Documents.IgnoreQueryFilters()
+                .OrderBy(d => d.Id).Select(d => d.Id).ToListAsync(Ct));
+
+        Task<int> DeleteAsync(int id) => db.Documents
+            .Where(d => d.Id == id && d.TenantId == db.Scope.TenantId)
+            .ExecuteDeleteAsync(Ct);
     }
 
     [Fact]
