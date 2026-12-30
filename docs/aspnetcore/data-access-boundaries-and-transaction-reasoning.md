@@ -1586,6 +1586,7 @@ The purpose is narrower:
 
 ## Related Content
 
+- [Your EF Core Query Filter Hides Deleted Rows. Does It Still Isolate Tenants?](../articles/2026/ef-core-query-filters-soft-delete-tenant-isolation.md), a standalone article that lifts a soft-delete filter without lifting the tenant filter, and shows with two-tenant SQLite tests which reads and writes query filters do not cover
 - [Your EF Core InMemory Test Passed. What Did It Prove?](../articles/2026/ef-core-inmemory-test-what-it-proves.md), a standalone article that runs one repository write on EF Core InMemory, SQLite, and PostgreSQL to show which rules each test environment can and cannot check
 - [Do You Need an Explicit EF Core Transaction for This Save?](../articles/2026/when-explicit-ef-core-transaction-needed.md), a standalone article that works one order-and-stock save from a single `SaveChangesAsync` to the smallest explicit transaction, with SQLite tests that read committed state through a fresh context
 - [Centralized Error Handling and Problem Details](centralized-error-handling-and-problem-details.md) — keep expected persistence outcomes distinct from unexpected application failures and map safe public errors at the host boundary.

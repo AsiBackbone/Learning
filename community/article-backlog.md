@@ -1252,6 +1252,33 @@ Those pages cover pipeline placement, error responses, background-work durabilit
 
 Lead to Middleware Ordering Changes Behavior for placement, Centralized Error Handling and Problem Details for responses, Task.Run Does Not Make ASP.NET Core Work Durable for work that must survive the process, and A Payment API Timeout Leaves the Outcome Unknown for writes whose result was never confirmed.
 
+### 39. Your EF Core Query Filter Hides Deleted Rows. Does It Still Isolate Tenants?
+
+- **Priority:** P1
+- **Level:** Intermediate
+- **Implementation issue:** [#589](https://github.com/AsiBackbone/Learning/issues/589)
+- **Publication:** [Published December 30, 2026](../docs/articles/2026/ef-core-query-filters-soft-delete-tenant-isolation.md)
+- **Permanent slug:** `ef-core-query-filters-soft-delete-tenant-isolation`
+
+#### Reader / search problem
+
+A shared application hides soft-deleted rows and limits every query to one tenant with EF Core query filters. An archive view has to show deleted rows, so a developer lifts the filters, and the tenant filter goes with them. A test with one tenant still passes. How do you relax one rule without relaxing the other, and how do you show that tenants stay separate?
+
+#### Existing Learning support
+
+- [Where Should Authorization Live in a .NET Application?](../docs/articles/2026/where-authorization-should-live-dotnet-application.md)
+- [Data-Access Boundaries and Transaction Reasoning with EF Core](../docs/aspnetcore/data-access-boundaries-and-transaction-reasoning.md)
+- [Your EF Core InMemory Test Passed. What Did It Prove?](../docs/articles/2026/ef-core-inmemory-test-what-it-proves.md)
+- [Passing Authentication Does Not Make Input Trustworthy](../docs/articles/2026/authentication-does-not-make-input-trustworthy.md)
+
+#### Article / curriculum distinction
+
+Those pages place query filters among other enforcement points, explain data-access boundaries, compare test providers, and treat identifiers as untrusted input. This article covers filter composition: named and unnamed filters, one narrow exception, and two-tenant regression evidence. It must not equate query filtering with authorization, write validation, or database-level isolation, present an upstream feature request as a security advisory, or grow into a multi-tenancy framework.
+
+#### Natural deeper path
+
+Lead to Where Should Authorization Live in a .NET Application? for placing the archive decision, Passing Authentication Does Not Make Input Trustworthy for tenant selection, Your EF Core InMemory Test Passed. What Did It Prove? for the test environment, and Data-Access Boundaries and Transaction Reasoning with EF Core for the wider boundary.
+
 ---
 
 ## Promotion and Publication Workflow

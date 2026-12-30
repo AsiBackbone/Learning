@@ -10,6 +10,7 @@ AsiBackbone Learning articles are standalone technical arguments written for dir
 
 | If you are interested in... | Start with |
 | --- | --- |
+| An archive view that lifts EF Core query filters and shows another tenant's deleted rows, soft deletion versus tenant scope versus authorization, `IgnoreQueryFilters` with and without EF Core 10 filter names, a second `HasQueryFilter` that replaces the first, the older-version bypass that restores the tenant predicate, a tenant value captured in the cached model, required navigations that hide a missing filter, what `FromSql`, `FindAsync`, `ExecuteUpdateAsync`, and `SaveChangesAsync` do with filters, and testing with two tenants | [Your EF Core Query Filter Hides Deleted Rows. Does It Still Isolate Tenants?](2026/ef-core-query-filters-soft-delete-tenant-isolation.md) |
 | A client that gives up while the downstream call keeps running, `HttpContext.RequestAborted`, disconnects versus request timeouts versus dependency budgets versus host shutdown, passing a request's token to the work it owns, linked cancellation tokens, `Task.WaitAsync` canceling a wait and not the task, one read shared by several callers, whether rate-limiter queue time counts against a request timeout, and why a timed-out write has an unknown outcome | [Your ASP.NET Core Request Timed Out. Did the Work Stop?](2026/aspnet-core-request-timeout-does-not-stop-work.md) |
 | A repository test that passes on the EF Core InMemory provider although the row it saves breaks a foreign key, EF Core InMemory versus SQLite in memory, `Data Source=:memory:` connection lifetime, one database per test, asserting through a fresh context, a `HasMaxLength` limit that SQLite ignores and PostgreSQL enforces, and choosing a unit double, a relational database, or the deployed provider from the rule being tested | [Your EF Core InMemory Test Passed. What Did It Prove?](2026/ef-core-inmemory-test-what-it-proves.md) |
 | Checking one bounded mathematical argument written by someone else, the difference between a proof draft, passing finite checks, and independent review, open review scopes for Hilbert-space unfolding (RCDS-005), joint linear observations and common kernels (RCDS-006), and fixed points of the product endofunctor on sets (RCDS-003), naming the exact commit reviewed, and reporting supported, corrected, unresolved, or refuted outcomes with their limits | [Can You Independently Check a Mathematical Claim? An Open Call for RCDS Review](2026/rcds-independent-mathematical-review.md) |
@@ -72,6 +73,14 @@ Once released, that URL is treated as permanent. Reorganizing tutorials, archite
 The Learning site is the canonical publication host. Cross-posted copies should point back to the Learning article when the external platform supports canonical attribution.
 
 ## 2026 Archive
+
+### [Your EF Core Query Filter Hides Deleted Rows. Does It Still Isolate Tenants?](2026/ef-core-query-filters-soft-delete-tenant-isolation.md)
+
+**Christopher D. Cavell** · **December 30, 2026**
+
+An archive view needs deleted documents, so a developer lifts the EF Core query filters, and another tenant's documents appear with them. A test with one tenant passes anyway. This intermediate article separates three questions that the filters blur: what is visible by default, whose row it is, and whether the caller may use the operation. It lifts one named filter and keeps the other on EF Core 10, shows the contained bypass for older versions, and takes the tenant from trusted context that fails closed. It then maps which access paths the filters reach, shows a join that hides a missing filter, and protects writes separately. The tests use two tenants on SQLite, and seven deliberate mistakes confirm that they notice.
+
+Permanent URL: `https://asibackbone.github.io/Learning/articles/2026/ef-core-query-filters-soft-delete-tenant-isolation.html`
 
 ### [Your ASP.NET Core Request Timed Out. Did the Work Stop?](2026/aspnet-core-request-timeout-does-not-stop-work.md)
 
