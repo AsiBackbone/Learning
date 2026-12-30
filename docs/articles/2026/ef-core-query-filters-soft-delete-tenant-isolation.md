@@ -3,7 +3,7 @@ title: Your EF Core Query Filter Hides Deleted Rows. Does It Still Isolate Tenan
 description: Learn how EF Core query filters interact with soft deletion and tenant isolation, and test that archive views preserve tenant scope.
 author: Christopher D. Cavell
 published: "2026-12-30"
-summary: An archive view needs to show deleted documents, so a developer lifts the EF Core query filters. The deleted rows appear, and so do another tenant's. Soft deletion decides what is visible by default, tenant scope decides whose rows they are, and authorization decides who may use the view at all. EF Core 10 named filters let one query lift the first and keep the second. On older versions, contain the bypass and put the tenant predicate straight back. Then test with two tenants, because a test with one cannot see the leak, and protect writes separately, because SaveChanges does not check query filters.
+summary: An archive view needs to show deleted documents, so a developer lifts the EF Core query filters. The deleted rows appear, and so do another tenant's. Soft deletion decides what is visible by default, tenant scope decides whose rows they are, and authorization decides who may use the view at all. Named filters, available since EF Core 10, let one query lift the first and keep the second. On older versions, contain the bypass and put the tenant predicate straight back. Then test with two tenants, because a test with one cannot see the leak, and protect writes separately, because SaveChanges does not check query filters.
 feed: true
 x_post: A soft-delete exception should not become a tenant-isolation exception. Test both filters with data from more than one tenant.
 x_hashtags:
@@ -21,7 +21,7 @@ x_hashtags:
 
 **Sample scope:** The sample uses EF Core 10 on SQLite in memory, plus one small project on EF Core 9 for the older-version pattern. The main tests were also run on EF Core 11. Results on SQLite are not evidence about another provider. Before relying on a design like this in production, test it with your own database, sign-in, and connection or context pooling. The tenants, Alder and Birch, and their documents are fictional.
 
-**Verification:** The code in the [appendix](#appendix-complete-code) was compiled and run on December 30, 2026. All 46 test cases on EF Core 10 and both tests on EF Core 9 passed on three consecutive runs, and the same 46 cases passed on EF Core 11; the appendix records the [environment and commands](#environment-used-for-verification). Seven deliberate mistakes were then introduced one at a time, and [each made at least one test fail](#do-the-tests-notice). Statements attributed to documentation reflect those pages when they were consulted for this article and, unless a named test covers them, were not separately tested.
+**Verification:** The code in the [appendix](#appendix-complete-code) was compiled and run on December 30, 2026. All 47 test cases on EF Core 10 and both tests on EF Core 9 passed on three consecutive runs, and the same 47 cases passed on EF Core 11; the appendix records the [environment and commands](#environment-used-for-verification). Seven deliberate mistakes were then introduced one at a time, and [each made at least one test fail](#do-the-tests-notice). Statements attributed to documentation reflect those pages when they were consulted for this article and, unless a named test covers them, were not separately tested.
 
 **License:** Original prose is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), and original code examples are additionally offered under the [MIT License](https://opensource.org/license/mit), as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md). Third-party material, where identified, remains under its original license.
 
@@ -105,10 +105,10 @@ Some details are worth knowing before you rely on names:
 
 - **`IgnoreQueryFilters()` without names still lifts everything**, named filters included. Naming your filters does not protect a query that asks for all of them to go.
 - **A second unnamed filter replaces the first.** The [documentation](https://learn.microsoft.com/en-us/ef/core/querying/filters) says so, and `ASecondUnnamedFilterReplacesTheFirst` shows the result: a model configured with a tenant filter and then a soft-delete filter hides deleted rows and shows every tenant's active ones. No query asked for an exception.
-- **Named and unnamed filters cannot share an entity type.** In the tested version, building such a model throws (`NamedAndUnnamedFiltersCannotBeMixed`).
-- **An unrecognized name lifts nothing**, and it does not raise an error (`AnUnknownFilterNameLiftsNothing`). The row you wanted stays hidden and nothing tells you why. A typo that happens to match another filter would lift that one. Shared constants avoid both.
+- **Named and unnamed filters cannot share an entity type.** In the tested versions, building such a model throws (`NamedAndUnnamedFiltersCannotBeMixed`).
+- **An unrecognized name lifts nothing**, and it does not raise an error (`AnUnknownFilterNameLiftsNothing`). The row you wanted stays hidden and nothing tells you why. A typo that happens to match another filter would lift that one. Shared constants reduce spelling mistakes. Tests show that the intended filter, and only that one, was lifted.
 - **A name applies to the whole query.** If documents and folders both have a filter called `NotDeleted`, lifting that name lifts it on both when a query joins them (`ANameIsLiftedOnEveryEntityInTheQuery`). Use separate names if you need separate exceptions.
-- **Test the query shape you ship.** The sample passes the name inline, on the outermost query. It does not cover subqueries, compiled queries, or lists of names built elsewhere.
+- **Test the query shape you ship.** The sample passes the name inline, on the outermost query. It does not cover subqueries, compiled queries, or lists of names that are built elsewhere or changed after the query is built.
 
 ### If your version has no named filters
 
@@ -123,9 +123,11 @@ public IQueryable<Document> ArchivedDocuments() =>
     Documents.IgnoreQueryFilters().Where(d => d.TenantId == _tenantId && d.IsDeleted);
 ```
 
-`_tenantId` is the context's own value, not a parameter that a caller supplies. The appendix runs this on EF Core 9.0.23 with two tenants, and also shows that the same bypass without the restored predicate returns both. It was not run on earlier versions.
+`_tenantId` is the context's own value, not a parameter that a caller supplies. The appendix runs this on EF Core 9.0.23 with two tenants, and also shows that the same bypass without the restored predicate returns both. It was not run on earlier versions. If your combined filter holds more than these two rules, put back every rule that should still apply, not only the tenant.
 
-This is a bridge, not a destination. According to Microsoft's [release table](https://learn.microsoft.com/en-us/ef/core/what-is-new/), support for EF Core 8 and 9 ended on November 10, 2026. EF Core 10 is supported until November 10, 2028, and EF Core 11, the newest release when this was written, until November 14, 2028.
+Returning `IQueryable` keeps the example short, but it hands callers a query whose filters are already lifted. If they join it to another entity type, that type's filter is lifted as well. In an application, keep the permission check, the whole query, and its execution inside one store method, as `ListArchivedAsync` does.
+
+This is a bridge, not a destination. According to Microsoft's [release table](https://learn.microsoft.com/en-us/ef/core/what-is-new/), support for EF Core 8 and 9 ended on November 10, 2026. EF Core 10, a long-term support release, is supported until November 10, 2028, and EF Core 11, the newest release when this was written, until November 14, 2028.
 
 ## Where the Tenant Comes From
 
@@ -151,7 +153,9 @@ else
 }
 ```
 
-`memberOf` comes from claims, and being authenticated does not make every claim trustworthy. An application that accepts several sign-in methods can end up with several identities on one user, and a partner's identity should not be able to announce a membership here. The sample therefore reads tenant claims only from identities whose `AuthenticationType` is the application's own (`ClaimsOfAnotherAuthenticatedIdentityAreIgnored`). That value is a label chosen by whatever code created the identity, not proof of origin. The host still has to make sure that nothing else uses it, and that tenant claims from an outside provider are not copied in unchecked. If memberships change often, look them up instead, because a claim can outlive the membership it describes.
+`memberOf` comes from claims, and being authenticated does not make every claim trustworthy. An application that accepts several sign-in methods can end up with several identities on one user, and a partner's identity should not be able to announce a membership here. The sample therefore reads tenant claims only from identities whose `AuthenticationType` is the application's own (`ClaimsOfAnotherAuthenticatedIdentityAreIgnored`). That value is a label chosen by whatever code created the identity, not proof of origin. The host still has to make sure that nothing else uses it, and that tenant claims from an outside provider are not copied in unchecked.
+
+`Documents.SignIn` is a sample value. Replace it with the exact `AuthenticationType` that your sign-in produces; ASP.NET Core Identity, for example, uses `Identity.Application` by default. With the wrong value, every caller is refused. Correct the value then, and do not remove the check. If several sources share the label, tell them apart in some other way that the host controls. If memberships change often, look them up instead, because a claim can outlive the membership it describes.
 
 Leaving out the *selection* is fine when the caller has exactly one membership, because the answer is not in doubt. Lacking a *scope* never is. `null` means "deny", and a malformed, foreign, or ambiguous choice never turns into "all tenants" or into a guess. `DocumentContext` refuses to be created without a `CallerScope`, and `CallerScope` has a private constructor, so the ordinary way to get a context runs through this check. The host turns `null` into a refusal, such as a `403` response, before any query runs.
 
@@ -190,7 +194,7 @@ Query filters are applied when EF Core translates a query over an entity type. T
 
 The `FindAsync` row explains the `AsNoTracking()` in the archive query. [`FindAsync`](https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.dbcontext.findasync) returns a tracked entity without asking the database. If an archive query leaves deleted documents tracked, a later `FindAsync` in the same context returns one, although an ordinary query would not. The same goes for another tenant's row, if a query that lifted every filter left it tracked.
 
-`AsNoTracking()` only keeps the archive query from adding rows to the context. It does not refresh what earlier work left there. In `ExecuteUpdateLeavesAnAlreadyTrackedEntityStale`, a document is renamed and then archived in one context, and `FindAsync` still returns a copy that says it is not deleted. Short-lived contexts keep this small.
+`AsNoTracking()` only keeps the archive query from adding rows to the context. It does not refresh what earlier work left there. In `ExecuteUpdateLeavesAnAlreadyTrackedEntityStale`, a document is renamed and then archived in one context, and `FindAsync` still returns a copy that says it is not deleted. Short-lived contexts make this less likely, but it can still happen within one operation. Do not use `FindAsync` alone to establish that a row belongs to the tenant or is still visible. When that matters, run a query that carries the conditions, and use `AsNoTracking()` if you only need to read the current values.
 
 The `FromSql` row has a limit too. The filter is applied to the entities your SQL *returns*. It does not check what the SQL does inside, so a join, subquery, or aggregate over another tenant's rows needs its own tenant predicate and its own review.
 
@@ -214,7 +218,7 @@ The documentation lists two more limits. In an inheritance hierarchy, a filter c
 
 `SaveChangesDoesNotCheckTheTenantFilter` uses a context that belongs to Alder and does two things. It adds a document whose `TenantId` is Birch. It also attaches an object carrying the ID of Birch's budget, without ever loading that row, and changes the title. Both writes succeed. The filters never took part, because nothing was queried.
 
-A soft-delete filter does not change deleting either. It hides rows that are already marked. `Remove` and `ExecuteDeleteAsync` still delete the row for good, as `ASoftDeleteFilterDoesNotTurnRemoveIntoASoftDelete` shows, unless you add code that turns a delete into an update.
+A soft-delete filter does not change deleting either. It hides rows that are already marked. `Remove` and `ExecuteDeleteAsync` still delete the row for good, as `ASoftDeleteFilterDoesNotTurnRemoveIntoASoftDelete` shows. A `SaveChanges` override or interceptor can turn a tracked `Remove` into an update. It never sees `ExecuteDeleteAsync`, so rewrite those calls as updates, forbid them, or review them separately, and give any that remain the same tenant condition as the set-based update below.
 
 So the store gives each write its own protection:
 
@@ -249,13 +253,15 @@ return rows == 1;
 
 The two writes are not equally strong. The set-based one checks the tenant in the same statement that changes the row. The tracked one checks it when the row is *loaded*, and the `UPDATE` that follows finds the row by its ID alone. If a document can move from one tenant to another, it can move in between. `ATrackedWriteDoesNotRecheckOwnership` does that, and Alder's title lands on a document that now belongs to Birch.
 
-In the sample, documents never change tenant. If yours can, put the tenant in the write itself. Use a set-based update like the one above, or mark the tenant as a [concurrency token](https://learn.microsoft.com/en-us/ef/core/saving/concurrency):
+The sample's store assumes that documents never change tenant. Nothing in the entity or the database enforces that. If yours can, put the tenant in the write itself. Use a set-based update like the one above, or mark the tenant as a [concurrency token](https://learn.microsoft.com/en-us/ef/core/saving/concurrency):
 
 ```csharp
 modelBuilder.Entity<Document>().Property(d => d.TenantId).IsConcurrencyToken();
 ```
 
-EF Core then adds the original `TenantId` to the condition of each tracked update, and throws `DbUpdateConcurrencyException` when no row matches. The tests show it rejecting both the transferred document and Birch's row attached with a false `TenantId`. It does not check inserts, and it compares with the value the context *believes*. A caller who can make your code attach a row with its real tenant gets past it. It is an extra condition, not an authorization check.
+EF Core then adds the original `TenantId` to the condition of each tracked update, and throws `DbUpdateConcurrencyException` when no row matches. The tests show it rejecting both the transferred document and Birch's row attached with a false `TenantId`. A new row has no original value to compare, so inserts are not covered, and `CreateAsync` still depends on taking the tenant from the scope. For existing rows, the token compares with the value the context *believes*. A caller who can make your code attach a row with its real tenant gets past it. It is an extra condition, not an authorization check.
+
+Treat the exception as a refusal, not as a conflict to smooth over. One documented way to resolve concurrency conflicts is to refresh the original values and save again. Here that is worse than having no token. In `RefreshingTheOriginalTenantTakesTheDocumentBack`, the retry succeeds, renames Birch's document, and moves it back to Alder, because the tracked copy still says that Alder owns it. Before another attempt, load the row again through the caller's own scope and repeat the authorization check.
 
 ### What the store does not cover
 
@@ -265,7 +271,7 @@ A `SaveChanges` interceptor that checks `TenantId` is a common extra layer. It s
 
 ### When the database should enforce it too
 
-Row-level security puts the rule in the database, where it can also cover SQL that EF Core never sees. The details vary by product and configuration. In [PostgreSQL](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), for example, separate expressions can control which rows are visible and which may be written, but superusers and roles with `BYPASSRLS` always skip the policies, and table owners normally do. [SQL Server](https://learn.microsoft.com/en-us/sql/relational-databases/security/row-level-security) uses filter predicates for reading and block predicates for writing. Its documentation says that they apply even to `dbo` users, who can nevertheless alter or drop the policy. In either case, the database must learn the current tenant from something it can trust, and with pooled connections that value has to be set correctly every time. It is a strong second layer, not a reason to skip the first. This article does not test it.
+Row-level security puts the rule in the database, where it can also cover SQL that EF Core never sees. The details vary by product and configuration. In [PostgreSQL](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), for example, separate expressions can control which rows are visible and which may be written, but superusers and roles with `BYPASSRLS` always skip the policies, and table owners normally do. [SQL Server](https://learn.microsoft.com/en-us/sql/relational-databases/security/row-level-security) uses filter predicates to hide existing rows from reads, updates, and deletes, and block predicates to reject writes that break the rule. Its documentation says that they apply even to `dbo` users, who can nevertheless alter or drop the policy. In either case, the database must learn the current tenant from something it can trust, and with pooled connections that value has to be set correctly every time. It is a strong second layer, not a reason to skip the first. This article does not test it.
 
 ## Which Rule Applies to Which Operation
 
@@ -288,7 +294,7 @@ Filters are also not the only way to build this:
 
 A green test means more if you have seen it fail for the right reason. Each of these changes was made alone, in a copy of the sample:
 
-| Mistake | Change to the appendix code | Failing cases, of 46 |
+| Mistake | Change to the appendix code | Failing cases, of 47 |
 | --- | --- | --- |
 | Archive view lifts every filter | `ListArchivedAsync`: call `IgnoreQueryFilters()` without names | 1 |
 | Permission is not checked | `ListArchivedAsync`: replace the condition with one that is never true, `db.Scope.TenantId == 0` | 1 |
@@ -304,14 +310,13 @@ They have limits. They describe these queries and commands, on SQLite, in an app
 
 ## A Review You Can Do This Week
 
-1. Search for `IgnoreQueryFilters`. For each call, write down the business reason and which filters it is meant to lift. A call without names that is meant to lift one filter is the bug from the opening.
+1. Search for `IgnoreQueryFilters`. For each call, write down the business reason and which filters it is meant to lift. Where named filters are available, a call without names that is meant to lift one filter is the bug from the opening. Where a call without names is necessary, check that every rule that should still apply is put back.
 2. Search for `HasQueryFilter`. Look for two unnamed filters on one entity type, and for a tenant value that does not come through the context instance.
-3. List the entity types that hold tenant data and have no tenant filter, starting with children of a filtered parent. Look for EF Core's warning about required navigations in your logs.
+3. List the entity types that hold tenant data and have no tenant filter, starting with children of a filtered parent. Check that EF Core's warning about required navigations is not being filtered out of your logs, and look for it.
 4. Add a second tenant to your test data, with active and deleted rows in both.
 5. Test a caller with no membership, a tenant the caller does not belong to, an ambiguous choice, and tenant claims from an identity you do not trust. Each should be refused before a query runs.
 6. Review writes, direct SQL, and set-based commands separately. For each one, say what checks ownership.
 7. When a result is unclear, read the generated SQL. Do not log real tenant data or parameter values to do it.
-
 8. If you target a newer EF Core version than the one you tested, rerun the two-tenant tests on it.
 
 A legitimate exception names one rule, has a reason, and has a test with somebody else's data in it.
@@ -353,7 +358,7 @@ On EF Core 10 or 11, name the filters and lift only the one you mean. On earlier
 
 The sample has three projects: a class library with the caller scope, context, and store; its tests; and a separate, self-contained test project for the older-version pattern on EF Core 9. Every file below was compiled and run as shown. The code was written for this article; keeping a SQLite connection open for the life of a test follows the pattern in Microsoft's [testing documentation](https://learn.microsoft.com/en-us/ef/core/testing/testing-without-the-database). It is offered under the MIT License, as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md).
 
-The sample has no web host. Types and queries whose comments say `DELIBERATELY WRONG` exist to show a failure, and those marked `TEST FIXTURES ONLY` take shortcuts that an application should not. Do not copy either.
+The sample has no web host. Types and queries whose comments say `DELIBERATELY WRONG` exist to show a failure, and types marked `TEST FIXTURE ONLY` take shortcuts that an application should not. Do not copy either.
 
 ### Environment used for verification
 
@@ -369,9 +374,9 @@ dotnet test --project Tests/Documents.Tests.csproj
 dotnet test --project OlderVersion/Documents.OlderVersion.csproj
 ```
 
-The first reported 46 passing cases, from 37 test methods, two of them theories. The second reported 2 passing tests. Both results were the same on three consecutive runs on December 30, 2026.
+The first reported 47 passing cases, from 38 test methods, two of them theories. The second reported 2 passing tests. Both results were the same on three consecutive runs on December 30, 2026.
 
-For the EF Core 11 run, a copy of the application and main test projects used SDK 11.0.101 with runtime 11.0.1, `net11.0` as the target framework, and 11.0.1 for the two EF Core packages. The code was unchanged, and all 46 cases passed in one run.
+For the EF Core 11 run, a copy of the application and main test projects used SDK 11.0.101 with runtime 11.0.1. Three things were changed in the copy: the SDK version in `global.json` to `11.0.100`, the target framework to `net11.0`, and the two EF Core packages to 11.0.1. The C# source was the same, and all 47 cases passed on three consecutive runs.
 
 ### Project files
 
@@ -444,6 +449,7 @@ namespace Documents;
 public sealed class CallerScope
 {
     // Only identities created by the application's own sign-in may carry tenant claims.
+    // SAMPLE VALUE: replace it with the exact AuthenticationType your sign-in produces.
     // This is a label, not proof: the host must make sure nothing else creates identities
     // with it, and that outside claims of the types below are never copied into one.
     public const string TrustedAuthenticationType = "Documents.SignIn";
@@ -871,7 +877,8 @@ internal sealed class CapturedTenantContext(
     }
 }
 
-// Not wrong in itself: shows that EF Core rejects a mix of named and unnamed filters.
+// TEST FIXTURE ONLY. Accepts any tenant; an application context should take a CallerScope.
+// Shows that EF Core rejects a mix of named and unnamed filters.
 internal sealed class MixedFilterContext(
     DbContextOptions<MixedFilterContext> options, int tenantId) : DbContext(options)
 {
@@ -1289,9 +1296,11 @@ public class ReachTests
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Documents.Tests;
 
+// TEST FIXTURE ONLY. Accepts any tenant; an application context should take a CallerScope.
 // The same model with TenantId as a concurrency token, so that a tracked UPDATE or DELETE
 // also requires the stored tenant to match the one the context believes the row has.
 internal sealed class TenantTokenContext(
@@ -1413,6 +1422,29 @@ public class WriteTests
             (Seed.Birch, "Birch budget", false), await database.StoredAsync(Seed.BirchBudget));
     }
 
+    [Fact]
+    public async Task RefreshingTheOriginalTenantTakesTheDocumentBack()
+    {
+        await using TestDatabase database = await TestDatabase.CreateWithTwoTenantsAsync();
+        await using var db = new TenantTokenContext(
+            database.Options<TenantTokenContext>(), Seed.Alder);
+
+        Document document = await db.Documents.SingleAsync(d => d.Id == Seed.AlderBudget, Ct);
+        await MoveToBirchAsync(db, Seed.AlderBudget);
+        document.Title = "Changed by Alder";
+        DbUpdateConcurrencyException error = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => db.SaveChangesAsync(Ct));
+
+        // DELIBERATELY WRONG. Accepts the stored tenant as the new expectation and retries.
+        EntityEntry entry = Assert.Single(error.Entries);
+        entry.OriginalValues.SetValues((await entry.GetDatabaseValuesAsync(Ct))!);
+        await db.SaveChangesAsync(Ct);
+
+        // Birch's document has been renamed and moved back to Alder.
+        Assert.Equal(
+            (Seed.Alder, "Changed by Alder", false), await database.StoredAsync(Seed.AlderBudget));
+    }
+
     // Stands in for another process that transfers a document between the read and the write.
     private static Task<int> MoveToBirchAsync(DbContext db, int id) =>
         db.Database.ExecuteSqlAsync(
@@ -1443,8 +1475,8 @@ public sealed class Note
     public bool IsDeleted { get; set; }
 }
 
-// TEST FIXTURES ONLY. These contexts accept any tenant, so that the tests stay short.
-// Application contexts should take a CallerScope, as DocumentContext does.
+// TEST FIXTURE ONLY. Accepts any tenant, as do the two contexts derived from it.
+// An application context should take a CallerScope, as DocumentContext does.
 // Folders are filtered. Notes are filtered only when filterNotes is true.
 internal abstract class NotesContext(DbContextOptions options, bool filterNotes) : DbContext(options)
 {
@@ -1503,6 +1535,12 @@ public class NavigationTests
     public async Task EfCoreWarnsAboutTheMissingFilter()
     {
         await using NotesDatabase database = await NotesDatabase.CreateAsync();
+
+        // Built once with ordinary options, so that the result does not depend on which test
+        // runs first: the strict options below still get their own validation.
+        await using var ordinary = new UnfilteredNotesContext(
+            database.Options<UnfilteredNotesContext>());
+        Assert.NotNull(ordinary.Model);
 
         // Turned into an exception here, so that the test does not depend on logging.
         await using var unfiltered = new UnfilteredNotesContext(
@@ -1636,6 +1674,7 @@ public sealed class Document
     public bool IsDeleted { get; set; }
 }
 
+// The host must pass a tenant that it has already authorized, never a raw request value.
 public sealed class CombinedContext(DbContextOptions<CombinedContext> options, int tenantId)
     : DbContext(options)
 {
