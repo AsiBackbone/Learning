@@ -157,7 +157,7 @@ else
 
 `memberOf` comes from claims, and being authenticated does not make every claim trustworthy. An application that accepts several sign-in methods can end up with several identities on one user, and a partner's identity should not be able to announce a membership here. The sample therefore reads tenant claims only from identities whose `AuthenticationType` is the application's own (`ClaimsOfAnotherAuthenticatedIdentityAreIgnored`). The comparison only selects which claims to read. It is not a security guarantee, because the value is a label chosen by whatever code created the identity, not proof of origin. The host still has to make sure that nothing else uses it, and that tenant claims from an outside provider are not copied in unchecked.
 
-`Documents.SignIn` is a sample value. Replace it with the exact `AuthenticationType` that your sign-in produces; ASP.NET Core Identity, for example, uses `Identity.Application` by default. With the wrong value, every caller is refused. Correct the value then, and do not remove the check. If several sources share the label, tell them apart in some other way that the host controls. If memberships change often, look them up instead, because a claim can outlive the membership it describes.
+`Documents.SignIn` is a sample value. Replace it with the exact `AuthenticationType` that your sign-in produces; ASP.NET Core Identity, for example, uses `Identity.Application` by default. With the wrong value, every caller is refused. Correct the value then, and do not remove the check. If several sources share the label, tell them apart in some other way that the host controls. The sample also combines the claims of every identity that carries the trusted label. That is only right if the host has made sure that they all describe the same caller. If memberships change often, look them up instead, because a claim can outlive the membership it describes.
 
 Leaving out the *selection* is fine when the caller has exactly one membership, because the answer is not in doubt. Lacking a *scope* never is. `null` means "deny", and a malformed, foreign, or ambiguous choice never turns into "all tenants" or into a guess. `DocumentContext` refuses to be created without a `CallerScope`, and `CallerScope` has a private constructor, so the ordinary way to get a context runs through this check. The host turns `null` into a refusal, such as a `403` response, before any query runs.
 
@@ -190,7 +190,7 @@ Query filters are applied when EF Core translates a query over an entity type. T
 | `FromSql` with a composable `SELECT` | Yes; EF Core wraps the SQL in its own query | `AComposableEntityQueryKeepsTheFilters` |
 | `Database.SqlQuery<int>` | No; there is no entity type to filter | `ASqlQueryForPlainValuesHasNoFilters` |
 | `FindAsync` | Yes if it has to query; no if the entity is already tracked | `FindFiltersWhenItQueriesButNotWhenTheEntityIsTracked`, `FindReturnsAnotherTenantsRowOnceItIsTracked` |
-| `ExecuteUpdateAsync` | Yes; it uses the filters of its query, and loses them if you lift them | `ExecuteUpdateHonorsTheFiltersOfItsQuery` |
+| `ExecuteUpdateAsync` and `ExecuteDeleteAsync` | Yes; they use the filters of their query, and lose them if you lift them | `ExecuteUpdateHonorsTheFiltersOfItsQuery`, `AScopedDeleteRemovesOnlyTheCallersActiveDocument` |
 | `GetDatabaseValuesAsync` and `ReloadAsync` on a tracked entry | No; they read the stored row by its key | `RefreshingTheOriginalTenantTakesTheDocumentBack` |
 | `SaveChangesAsync` | No | `SaveChangesDoesNotCheckTheTenantFilter` |
 | Commands on the raw connection, other applications, reports | No; EF Core's query pipeline is not involved | Not tested as an application path |
@@ -260,7 +260,7 @@ int rows = await db.Documents
 return rows == 1;
 ```
 
-The store leaves this out, because its documents are archived, not deleted. `AScopedDeleteRemovesOnlyTheCallersActiveDocument` tests the query. It leaves Birch's document alone, and also Alder's archived one, because the visibility filter still applies. Purging an archive would mean lifting `NotDeleted` by name.
+The store leaves this out, because its documents are archived, not deleted. `AScopedDeleteRemovesOnlyTheCallersActiveDocument` tests the query. It leaves Birch's document alone, and also Alder's archived one, because the visibility filter still applies. Purging an archive takes more than lifting `NotDeleted` by name, because that alone puts active documents within reach too. A purge should also require `d.IsDeleted`, keep the tenant condition, and have its own permission. The tests do not cover one.
 
 `AnotherTenantsDocumentIsNotModified` tries to rename and archive Birch's budget from Alder's scope. Both return `false`, and the stored row, read afterward with a direct query and through a fresh context, is unchanged. An endpoint can answer both "it does not exist" and "it is not yours" with the same `404`, so that it does not confirm which IDs exist elsewhere.
 
@@ -282,7 +282,7 @@ The same test shows how the other tenant's values got there: `GetDatabaseValuesA
 
 ### What the store does not cover
 
-These methods protect the operations that go through them, and only those. The sample's context still exposes `Documents`, so other code could write around the store. The sample also leaves out the question of which members may create, rename, or archive; a real application must decide that as well.
+These methods protect the operations that go through them, and only those. The sample's context still exposes `Documents`, so other code could write around the store. The sample also leaves out the question of which members may create, rename, archive, permanently delete, or purge; a real application must decide that as well.
 
 A `SaveChanges` interceptor that checks `TenantId` is a common extra layer. It sees tracked changes only: `ExecuteUpdateAsync` and `ExecuteDeleteAsync` [do not interact with the change tracker](https://learn.microsoft.com/en-us/ef/core/saving/execute-insert-update-delete), and direct SQL does not pass through it either. It can also be told a comfortable story. The attached object in the test above *claims* to belong to Alder, so a check that looks only at its `TenantId` would pass. This article does not build one.
 
@@ -298,6 +298,7 @@ Row-level security puts the rule in the database, where it can also cover SQL th
 | Archive view for one tenant | Filter still applies | Lifted by name, plus `Where(d => d.IsDeleted)` | A separate permission, in that tenant | Decide before sending the query |
 | Administration across tenants | Deliberately absent | Depends on the task | A separate, narrow permission | Build it as its own path with its own audit trail, not as an option on this one; outside this sample |
 | Create, rename, archive | Set or checked by the operation | Create: not applicable. Rename: filtered lookup. Archive: filtered update | Permission for that write | Filters do not validate `SaveChanges` |
+| Permanent delete or purge | Filter applies, plus an explicit `TenantId` condition | Delete: filter applies, so only active documents. Purge: lifted by name, plus `d.IsDeleted` | A separate permission for each, in that tenant | Outside the store; the tests cover the delete, not the purge |
 | Direct SQL, reports, other programs | Must be written into the SQL or enforced by the database | Same | Permission for that path | Review separately |
 
 Filters are also not the only way to build this:
