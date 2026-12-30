@@ -22,7 +22,7 @@ x_question: "Which scope can you independently check?"
 
 **Prerequisites:** Functional analysis or order theory is needed for the mathematical scopes. Experience reviewing research records, attribution, or reproducible computation is sufficient for the record-integrity scope.
 
-**Request status:** Approved by the maintainer in [AsiBackbone Organization Discussion #89](https://github.com/orgs/AsiBackbone/discussions/89). This page invites review of a public repository outside the AsiBackbone organization; publishing the request in Learning does not endorse the research result or describe it as verified.
+**Request status:** Approved by the maintainer. Offers and reports belong on [RCDS issue #21](https://github.com/cdcavell/RCDS/issues/21); the organization discussion that first carried this request was deleted on December 30, 2026. This page invites review of a public repository outside the AsiBackbone organization; publishing the request in Learning does not endorse the research result or describe it as verified.
 
 **Broader request:** RCDS-006 and RCDS-003 are now also open for independent review. [Can You Independently Check a Mathematical Claim? An Open Call for RCDS Review](../articles/2026/rcds-independent-mathematical-review.md) covers all three investigations; this page remains the RCDS-005 request and its pinned snapshot is unchanged.
 
@@ -123,7 +123,7 @@ A useful review response states:
 
 Do not call the response formal peer review unless it followed a formal process. Do not broaden a clean result from one scope into verification of the whole investigation.
 
-Post an offer or review summary in [Discussion #89](https://github.com/orgs/AsiBackbone/discussions/89). Link concrete findings from [RCDS issue #21](https://github.com/cdcavell/RCDS/issues/21) so the authoritative investigation record can add the outcome and preserve any correction rather than silently rewriting history.
+Post an offer, review summary, or concrete finding in [RCDS issue #21](https://github.com/cdcavell/RCDS/issues/21) so the authoritative investigation record can add the outcome and preserve any correction rather than silently rewriting history.
 
 ## Boundaries
 
@@ -137,4 +137,4 @@ Independent review is not a badge added after a proof is written. It is a separa
 
 ---
 
-**AI assistance:** OpenAI Codex drafted this page and its publication metadata at Christopher D. Cavell's request after he approved Discussion #89. Cavell remains responsible for review and publication. Drafting this request is not independent review of RCDS-005.
+**AI assistance:** OpenAI Codex drafted this page and its publication metadata at Christopher D. Cavell's request after he approved the original request. Anthropic Claude updated the reporting route on December 30, 2026. Cavell remains responsible for review and publication. Drafting this request is not independent review of RCDS-005.
