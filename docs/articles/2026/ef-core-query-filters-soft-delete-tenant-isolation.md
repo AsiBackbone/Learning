@@ -19,7 +19,9 @@ x_hashtags:
 
 **Prerequisites:** Comfortable reading C# and LINQ, and querying and saving entities with EF Core. Query filters, named filters, and the model cache are explained as they appear. No AsiBackbone package or prior Learning material is required.
 
-**Sample scope:** The sample uses EF Core 10 on SQLite in memory, plus one small project on EF Core 9 for the older-version pattern. The main tests were also run on EF Core 11. Results on SQLite are not evidence about another provider. Before relying on a design like this in production, test it with your own database, sign-in, and connection or context pooling. The tenants, Alder and Birch, and their documents are fictional.
+**Sample scope:** The sample uses EF Core 10 on SQLite in memory, plus one small project on EF Core 9 for the older-version pattern. The main tests were also run on EF Core 11. Results on SQLite are not evidence about another provider. The tenants, Alder and Birch, and their documents are fictional.
+
+**Production note:** Before relying on a design like this in production, test it with your own database, sign-in, and connection or context pooling.
 
 **Verification:** The code in the [appendix](#appendix-complete-code) was compiled and run on December 30, 2026. All 47 test cases on EF Core 10 and both tests on EF Core 9 passed on three consecutive runs, and the same 47 cases passed on EF Core 11; the appendix records the [environment and commands](#environment-used-for-verification). Seven deliberate mistakes were then introduced one at a time, and [each made at least one test fail](#do-the-tests-notice). Statements attributed to documentation reflect those pages when they were consulted for this article and, unless a named test covers them, were not separately tested.
 
@@ -106,7 +108,7 @@ Some details are worth knowing before you rely on names:
 - **`IgnoreQueryFilters()` without names still lifts everything**, named filters included. Naming your filters does not protect a query that asks for all of them to go.
 - **A second unnamed filter replaces the first.** The [documentation](https://learn.microsoft.com/en-us/ef/core/querying/filters) says so, and `ASecondUnnamedFilterReplacesTheFirst` shows the result: a model configured with a tenant filter and then a soft-delete filter hides deleted rows and shows every tenant's active ones. No query asked for an exception.
 - **Named and unnamed filters cannot share an entity type.** In the tested versions, building such a model throws (`NamedAndUnnamedFiltersCannotBeMixed`).
-- **An unrecognized name lifts nothing**, and it does not raise an error (`AnUnknownFilterNameLiftsNothing`). The row you wanted stays hidden and nothing tells you why. A typo that happens to match another filter would lift that one. Shared constants reduce spelling mistakes. Tests show that the intended filter, and only that one, was lifted.
+- **An unrecognized name lifts nothing**, and it does not raise an error (`AnUnknownFilterNameLiftsNothing`). The row you wanted stays hidden and nothing tells you why. A typo that happens to match another filter would lift that one. Shared constants reduce spelling mistakes. Add a test that shows the intended filter, and only that one, was lifted.
 - **A name applies to the whole query.** If documents and folders both have a filter called `NotDeleted`, lifting that name lifts it on both when a query joins them (`ANameIsLiftedOnEveryEntityInTheQuery`). Use separate names if you need separate exceptions.
 - **Test the query shape you ship.** The sample passes the name inline, on the outermost query. It does not cover subqueries, compiled queries, or lists of names that are built elsewhere or changed after the query is built.
 
@@ -127,7 +129,7 @@ public IQueryable<Document> ArchivedDocuments() =>
 
 Returning `IQueryable` keeps the example short, but it hands callers a query whose filters are already lifted. If they join it to another entity type, that type's filter is lifted as well. In an application, keep the permission check, the whole query, and its execution inside one store method, as `ListArchivedAsync` does.
 
-This is a bridge, not a destination. According to Microsoft's [release table](https://learn.microsoft.com/en-us/ef/core/what-is-new/), support for EF Core 8 and 9 ended on November 10, 2026. EF Core 10, a long-term support release, is supported until November 10, 2028, and EF Core 11, the newest release when this was written, until November 14, 2028.
+This is a bridge, not a destination. According to Microsoft's [release table](https://learn.microsoft.com/en-us/ef/core/what-is-new/), support for EF Core 8 and 9 ended on November 10, 2026. EF Core 10, a long-term support release, and EF Core 11, the newest release when this was written, are both supported until November 2028. For EF Core 10, Microsoft's pages differ on the day: that table says November 10, while the [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core) says November 14 for .NET 10. Plan for the earlier date.
 
 ## Where the Tenant Comes From
 
@@ -189,10 +191,11 @@ Query filters are applied when EF Core translates a query over an entity type. T
 | `Database.SqlQuery<int>` | No; there is no entity type to filter | `ASqlQueryForPlainValuesHasNoFilters` |
 | `FindAsync` | Yes if it has to query; no if the entity is already tracked | `FindFiltersWhenItQueriesButNotWhenTheEntityIsTracked`, `FindReturnsAnotherTenantsRowOnceItIsTracked` |
 | `ExecuteUpdateAsync` | Yes; it uses the filters of its query, and loses them if you lift them | `ExecuteUpdateHonorsTheFiltersOfItsQuery` |
+| `GetDatabaseValuesAsync` | No; it reads the stored row by its key | `RefreshingTheOriginalTenantTakesTheDocumentBack` |
 | `SaveChangesAsync` | No | `SaveChangesDoesNotCheckTheTenantFilter` |
 | Commands on the raw connection, other applications, reports | No; EF Core's query pipeline is not involved | Not tested as an application path |
 
-The `FindAsync` row explains the `AsNoTracking()` in the archive query. [`FindAsync`](https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.dbcontext.findasync) returns a tracked entity without asking the database. If an archive query leaves deleted documents tracked, a later `FindAsync` in the same context returns one, although an ordinary query would not. The same goes for another tenant's row, if a query that lifted every filter left it tracked.
+The `FindAsync` row explains the `AsNoTracking()` in the archive query, and in the ordinary list too. [`FindAsync`](https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.dbcontext.findasync) returns a tracked entity without asking the database. If an archive query leaves deleted documents tracked, a later `FindAsync` in the same context returns one, although an ordinary query would not. The same goes for another tenant's row, if a query that lifted every filter left it tracked.
 
 `AsNoTracking()` only keeps the archive query from adding rows to the context. It does not refresh what earlier work left there. In `ExecuteUpdateLeavesAnAlreadyTrackedEntityStale`, a document is renamed and then archived in one context, and `FindAsync` still returns a copy that says it is not deleted. Short-lived contexts make this less likely, but it can still happen within one operation. Do not use `FindAsync` alone to establish that a row belongs to the tenant or is still visible. When that matters, run a query that carries the conditions, and use `AsNoTracking()` if you only need to read the current values.
 
@@ -261,7 +264,9 @@ modelBuilder.Entity<Document>().Property(d => d.TenantId).IsConcurrencyToken();
 
 EF Core then adds the original `TenantId` to the condition of each tracked update, and throws `DbUpdateConcurrencyException` when no row matches. The tests show it rejecting both the transferred document and Birch's row attached with a false `TenantId`. A new row has no original value to compare, so inserts are not covered, and `CreateAsync` still depends on taking the tenant from the scope. For existing rows, the token compares with the value the context *believes*. A caller who can make your code attach a row with its real tenant gets past it. It is an extra condition, not an authorization check.
 
-Treat the exception as a refusal, not as a conflict to smooth over. One documented way to resolve concurrency conflicts is to refresh the original values and save again. Here that is worse than having no token. In `RefreshingTheOriginalTenantTakesTheDocumentBack`, the retry succeeds, renames Birch's document, and moves it back to Alder, because the tracked copy still says that Alder owns it. Before another attempt, load the row again through the caller's own scope and repeat the authorization check.
+Treat the exception as a refusal, not as a conflict to smooth over. One documented way to resolve concurrency conflicts is to refresh the original values and save again. Here that is worse than having no token. In `RefreshingTheOriginalTenantTakesTheDocumentBack`, the retry succeeds, renames Birch's document, and moves it back to Alder, because the tracked copy still says that Alder owns it.
+
+The same test shows how the other tenant's values got there: `GetDatabaseValuesAsync` returned Birch's row to Alder's context, so the query filters did not apply to it. Do not treat what it returns as authorized data, and do not show it to the caller. Before another attempt, abandon the failed context, create a new one for the caller's scope, load the row through the filters, and repeat the authorization check.
 
 ### What the store does not cover
 
@@ -1435,9 +1440,13 @@ public class WriteTests
         DbUpdateConcurrencyException error = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
             () => db.SaveChangesAsync(Ct));
 
-        // DELIBERATELY WRONG. Accepts the stored tenant as the new expectation and retries.
+        // The query filters do not apply here: Alder's context receives Birch's values.
         EntityEntry entry = Assert.Single(error.Entries);
-        entry.OriginalValues.SetValues((await entry.GetDatabaseValuesAsync(Ct))!);
+        PropertyValues? stored = await entry.GetDatabaseValuesAsync(Ct);
+        Assert.Equal(Seed.Birch, stored!.GetValue<int>(nameof(Document.TenantId)));
+
+        // DELIBERATELY WRONG. Accepts the stored tenant as the new expectation and retries.
+        entry.OriginalValues.SetValues(stored);
         await db.SaveChangesAsync(Ct);
 
         // Birch's document has been renamed and moved back to Alder.
@@ -1536,8 +1545,9 @@ public class NavigationTests
     {
         await using NotesDatabase database = await NotesDatabase.CreateAsync();
 
-        // Built once with ordinary options, so that the result does not depend on which test
-        // runs first: the strict options below still get their own validation.
+        // Built first with ordinary options, so that the result does not depend on test order.
+        // A different warning configuration gets its own cached model, which is why the strict
+        // options below are still validated.
         await using var ordinary = new UnfilteredNotesContext(
             database.Options<UnfilteredNotesContext>());
         Assert.NotNull(ordinary.Model);
