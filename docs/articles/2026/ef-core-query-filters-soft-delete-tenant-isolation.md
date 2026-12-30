@@ -23,7 +23,7 @@ x_hashtags:
 
 **Production note:** Before relying on a design like this in production, test it with your own database, sign-in, and connection or context pooling.
 
-**Verification:** The code in the [appendix](#appendix-complete-code) was compiled and run on December 30, 2026. All 47 test cases on EF Core 10 and both tests on EF Core 9 passed on three consecutive runs, and the same 47 cases passed on EF Core 11; the appendix records the [environment and commands](#environment-used-for-verification). Seven deliberate mistakes were then introduced one at a time, and [each made at least one test fail](#do-the-tests-notice). Statements attributed to documentation reflect those pages when they were consulted for this article and, unless a named test covers them, were not separately tested.
+**Verification:** The code in the [appendix](#appendix-complete-code) was compiled and run on December 30, 2026. All 47 test cases on EF Core 10 and both tests on EF Core 9 passed on three consecutive runs, and the same 47 cases passed on EF Core 11; the appendix records the [environment and commands](#environment-used-for-verification). These are the article's own results, and the appendix has the code needed to repeat them. Seven deliberate mistakes were then introduced one at a time, and [each made at least one test fail](#do-the-tests-notice). Statements attributed to documentation reflect those pages when they were consulted for this article and, unless a named test covers them, were not separately tested.
 
 **License:** Original prose is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), and original code examples are additionally offered under the [MIT License](https://opensource.org/license/mit), as described in the repository's [licensing terms](https://github.com/AsiBackbone/Learning/blob/main/LICENSING.md). Third-party material, where identified, remains under its original license.
 
@@ -127,7 +127,7 @@ public IQueryable<Document> ArchivedDocuments() =>
 
 `_tenantId` is the context's own value, not a parameter that a caller supplies. The appendix runs this on EF Core 9.0.23 with two tenants, and also shows that the same bypass without the restored predicate returns both. It was not run on earlier versions. If your combined filter holds more than these two rules, put back every rule that should still apply, not only the tenant.
 
-Returning `IQueryable` keeps the example short, but it hands callers a query whose filters are already lifted. If they join it to another entity type, that type's filter is lifted as well. In an application, keep the permission check, the whole query, and its execution inside one store method, as `ListArchivedAsync` does.
+Returning `IQueryable` keeps the example short, but it hands callers a query whose filters are already lifted. The restored predicate protects the documents only. If a caller joins another entity type to the query, that type's filter is lifted as well, and nothing puts it back. In an application, keep the permission check, the whole query, and its execution inside one store method, as `ListArchivedAsync` does.
 
 This is a bridge, not a destination. According to Microsoft's [release table](https://learn.microsoft.com/en-us/ef/core/what-is-new/), support for EF Core 8 and 9 ended on November 10, 2026. EF Core 10, a long-term support release, and EF Core 11, the newest release when this was written, are both supported until November 2028. For EF Core 10, Microsoft's pages differ on the day: that table says November 10, while the [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core) says November 14 for .NET 10. Plan for the earlier date.
 
@@ -155,7 +155,7 @@ else
 }
 ```
 
-`memberOf` comes from claims, and being authenticated does not make every claim trustworthy. An application that accepts several sign-in methods can end up with several identities on one user, and a partner's identity should not be able to announce a membership here. The sample therefore reads tenant claims only from identities whose `AuthenticationType` is the application's own (`ClaimsOfAnotherAuthenticatedIdentityAreIgnored`). That value is a label chosen by whatever code created the identity, not proof of origin. The host still has to make sure that nothing else uses it, and that tenant claims from an outside provider are not copied in unchecked.
+`memberOf` comes from claims, and being authenticated does not make every claim trustworthy. An application that accepts several sign-in methods can end up with several identities on one user, and a partner's identity should not be able to announce a membership here. The sample therefore reads tenant claims only from identities whose `AuthenticationType` is the application's own (`ClaimsOfAnotherAuthenticatedIdentityAreIgnored`). The comparison only selects which claims to read. It is not a security guarantee, because the value is a label chosen by whatever code created the identity, not proof of origin. The host still has to make sure that nothing else uses it, and that tenant claims from an outside provider are not copied in unchecked.
 
 `Documents.SignIn` is a sample value. Replace it with the exact `AuthenticationType` that your sign-in produces; ASP.NET Core Identity, for example, uses `Identity.Application` by default. With the wrong value, every caller is refused. Correct the value then, and do not remove the check. If several sources share the label, tell them apart in some other way that the host controls. If memberships change often, look them up instead, because a claim can outlive the membership it describes.
 
@@ -191,7 +191,7 @@ Query filters are applied when EF Core translates a query over an entity type. T
 | `Database.SqlQuery<int>` | No; there is no entity type to filter | `ASqlQueryForPlainValuesHasNoFilters` |
 | `FindAsync` | Yes if it has to query; no if the entity is already tracked | `FindFiltersWhenItQueriesButNotWhenTheEntityIsTracked`, `FindReturnsAnotherTenantsRowOnceItIsTracked` |
 | `ExecuteUpdateAsync` | Yes; it uses the filters of its query, and loses them if you lift them | `ExecuteUpdateHonorsTheFiltersOfItsQuery` |
-| `GetDatabaseValuesAsync` | No; it reads the stored row by its key | `RefreshingTheOriginalTenantTakesTheDocumentBack` |
+| `GetDatabaseValuesAsync` and `ReloadAsync` on a tracked entry | No; they read the stored row by its key | `RefreshingTheOriginalTenantTakesTheDocumentBack` |
 | `SaveChangesAsync` | No | `SaveChangesDoesNotCheckTheTenantFilter` |
 | Commands on the raw connection, other applications, reports | No; EF Core's query pipeline is not involved | Not tested as an application path |
 
@@ -256,7 +256,7 @@ return rows == 1;
 
 The two writes are not equally strong. The set-based one checks the tenant in the same statement that changes the row. The tracked one checks it when the row is *loaded*, and the `UPDATE` that follows finds the row by its ID alone. If a document can move from one tenant to another, it can move in between. `ATrackedWriteDoesNotRecheckOwnership` does that, and Alder's title lands on a document that now belongs to Birch.
 
-The sample's store assumes that documents never change tenant. Nothing in the entity or the database enforces that. If yours can, put the tenant in the write itself. Use a set-based update like the one above, or mark the tenant as a [concurrency token](https://learn.microsoft.com/en-us/ef/core/saving/concurrency):
+The sample's store assumes that documents never change tenant. Nothing in the entity or the database enforces that. If yours can, put the tenant in the write itself. For an operation like this rename, prefer a set-based update like the one above, which names the caller's tenant directly. As an extra layer for tracked writes, you can also mark the tenant as a [concurrency token](https://learn.microsoft.com/en-us/ef/core/saving/concurrency):
 
 ```csharp
 modelBuilder.Entity<Document>().Property(d => d.TenantId).IsConcurrencyToken();
@@ -266,11 +266,11 @@ EF Core then adds the original `TenantId` to the condition of each tracked updat
 
 Treat the exception as a refusal, not as a conflict to smooth over. One documented way to resolve concurrency conflicts is to refresh the original values and save again. Here that is worse than having no token. In `RefreshingTheOriginalTenantTakesTheDocumentBack`, the retry succeeds, renames Birch's document, and moves it back to Alder, because the tracked copy still says that Alder owns it.
 
-The same test shows how the other tenant's values got there: `GetDatabaseValuesAsync` returned Birch's row to Alder's context, so the query filters did not apply to it. Do not treat what it returns as authorized data, and do not show it to the caller. Before another attempt, abandon the failed context, create a new one for the caller's scope, load the row through the filters, and repeat the authorization check.
+The same test shows how the other tenant's values got there: `GetDatabaseValuesAsync` returned Birch's row to Alder's context, so the query filters did not apply to it. `ReloadAsync` is not filtered either, and it writes those values straight into the tracked entity. Do not treat the result of either as authorized data, and do not show it to the caller. Before another attempt, abandon the failed context, create a new one for the caller's scope, load the row through the filters, and repeat the authorization check.
 
 ### What the store does not cover
 
-These methods protect the operations that go through them, and only those. The sample's context still exposes `Documents`, so other code could write around the store. The sample also leaves out the question of which members may rename or archive; a real application must decide that as well.
+These methods protect the operations that go through them, and only those. The sample's context still exposes `Documents`, so other code could write around the store. The sample also leaves out the question of which members may create, rename, or archive; a real application must decide that as well.
 
 A `SaveChanges` interceptor that checks `TenantId` is a common extra layer. It sees tracked changes only: `ExecuteUpdateAsync` and `ExecuteDeleteAsync` [do not interact with the change tracker](https://learn.microsoft.com/en-us/ef/core/saving/execute-insert-update-delete), and direct SQL does not pass through it either. It can also be told a comfortable story. The attached object in the test above *claims* to belong to Alder, so a check that looks only at its `TenantId` would pass. This article does not build one.
 
@@ -368,7 +368,7 @@ The sample has no web host. Types and queries whose comments say `DELIBERATELY W
 ### Environment used for verification
 
 - .NET SDK 10.0.405 with runtime 10.0.16, target framework `net10.0`, on Linux x64 (Ubuntu 24.04), in the default Debug configuration.
-- `Microsoft.EntityFrameworkCore.Relational` and `.Sqlite` 10.0.16; `Microsoft.EntityFrameworkCore.Sqlite` 9.0.23 in the older-version project; xUnit v3 4.0.4, `Microsoft.NET.Test.Sdk` 18.13.0, and `xunit.runner.visualstudio` 4.0.2. The recorded run restored `SQLitePCLRaw.bundle_e_sqlite3` 2.1.14, and 2.1.13 in the older-version project, transitively.
+- `Microsoft.EntityFrameworkCore.Relational` and `.Sqlite` 10.0.16; `Microsoft.EntityFrameworkCore.Sqlite` 9.0.23 in the older-version project; xUnit v3 4.0.4, `Microsoft.NET.Test.Sdk` 18.13.0, and `xunit.runner.visualstudio` 4.0.2. The recorded run restored `SQLitePCLRaw.bundle_e_sqlite3` 2.1.14, and 2.1.13 in the older-version project, transitively. The older-version project also targets `net10.0`: EF Core 9 is built for .NET 8 and runs on later runtimes, so no older SDK is needed.
 - Warnings treated as errors, with the `latest-recommended` .NET analyzers; all three projects built without warnings.
 - The packages are not part of this article's original code and remain under their own licenses.
 
@@ -586,6 +586,8 @@ namespace Documents;
 
 public sealed class DocumentStore(DocumentContext db)
 {
+    // AsNoTracking keeps both lists from leaving rows in the context, where a later
+    // FindAsync could return them without applying the filters.
     public Task<List<Document>> ListActiveAsync(CancellationToken cancellationToken) =>
         db.Documents.AsNoTracking().OrderBy(d => d.Id).ToListAsync(cancellationToken);
 
@@ -1444,6 +1446,14 @@ public class WriteTests
         EntityEntry entry = Assert.Single(error.Entries);
         PropertyValues? stored = await entry.GetDatabaseValuesAsync(Ct);
         Assert.Equal(Seed.Birch, stored!.GetValue<int>(nameof(Document.TenantId)));
+
+        // ReloadAsync is not filtered either. It copies Birch's values into the tracked entity.
+        await using (DocumentContext other = database.NewContext(Callers.Member(Seed.Alder)))
+        {
+            var stub = new Document { Id = Seed.AlderBudget, TenantId = Seed.Alder, Title = "" };
+            await other.Attach(stub).ReloadAsync(Ct);
+            Assert.Equal((Seed.Birch, "Alder budget"), (stub.TenantId, stub.Title));
+        }
 
         // DELIBERATELY WRONG. Accepts the stored tenant as the new expectation and retries.
         entry.OriginalValues.SetValues(stored);
