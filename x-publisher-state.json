@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "account": "jackdaw-patio",
-  "cursorSha": "43fdb341e98e6f6436b13a833bc3013b72cb114a",
+  "cursorSha": "53a6ec96cc96126eb0608c8ebb7ed1a2507cf747",
   "receipts": {
     "https://asibackbone.github.io/Learning/articles/2026/validate-ai-tool-call-before-execution.html": {
       "sourceBlobSha": "95c90751f6ee686961e8c82e83f857598838e6a6",
@@ -182,6 +182,11 @@
       "sourceBlobSha": "1fdddc3da6aaeb58a34fe43ea646294a34e54e8d",
       "postId": "2137597155363651817",
       "postedAtUtc": "2026-12-28T17:10:51.2912436+00:00"
+    },
+    "https://asibackbone.github.io/Learning/articles/2026/ef-core-query-filters-soft-delete-tenant-isolation.html": {
+      "sourceBlobSha": "e9a67317bce4b360d727e21ec5416952bee6e666",
+      "postId": "2138322108895613309",
+      "postedAtUtc": "2026-12-30T17:11:33.6896547+00:00"
     }
   },
   "deferredPublications": {}
