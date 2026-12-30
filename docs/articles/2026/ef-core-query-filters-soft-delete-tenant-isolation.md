@@ -197,7 +197,7 @@ Query filters are applied when EF Core translates a query over an entity type. T
 
 The `FindAsync` row explains the `AsNoTracking()` in the archive query, and in the ordinary list too. [`FindAsync`](https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.dbcontext.findasync) returns a tracked entity without asking the database. If an archive query leaves deleted documents tracked, a later `FindAsync` in the same context returns one, although an ordinary query would not. The same goes for another tenant's row, if a query that lifted every filter left it tracked.
 
-`AsNoTracking()` only keeps the archive query from adding rows to the context. It does not refresh what earlier work left there. In `ExecuteUpdateLeavesAnAlreadyTrackedEntityStale`, a document is renamed and then archived in one context, and `FindAsync` still returns a copy that says it is not deleted. Short-lived contexts make this less likely, but it can still happen within one operation. Do not use `FindAsync` alone to establish that a row belongs to the tenant or is still visible. When that matters, run a query that carries the conditions, and use `AsNoTracking()` if you only need to read the current values.
+`AsNoTracking()` only keeps the archive query from adding rows to the context. It does not refresh what earlier work left there. In `ExecuteUpdateLeavesAnAlreadyTrackedEntityStale`, a document is renamed and then archived in one context, and `FindAsync` still returns a copy that says it is not deleted. Short-lived contexts make this less likely, but it can still happen within one operation. Do not use `FindAsync` alone to establish that a row belongs to the tenant or is still visible. When that matters, run a query that carries the conditions, and use `AsNoTracking()` if you only need to read the current values. `ReloadAsync` is no substitute: it copies the stored row into the tracked entity without applying either filter, as [a later test](#the-tracked-write-has-an-assumption) shows.
 
 The `FromSql` row has a limit too. The filter is applied to the entities your SQL *returns*. It does not check what the SQL does inside, so a join, subquery, or aggregate over another tenant's rows needs its own tenant predicate and its own review.
 
@@ -285,7 +285,7 @@ Row-level security puts the rule in the database, where it can also cover SQL th
 | Ordinary list | Filter applies | Filter applies | Membership in the tenant | The default; no exception needed |
 | Archive view for one tenant | Filter still applies | Lifted by name, plus `Where(d => d.IsDeleted)` | A separate permission, in that tenant | Decide before sending the query |
 | Administration across tenants | Deliberately absent | Depends on the task | A separate, narrow permission | Build it as its own path with its own audit trail, not as an option on this one; outside this sample |
-| Create, rename, archive | Set or checked by the operation | Lookup uses the filters | Permission for that write | Filters do not validate `SaveChanges` |
+| Create, rename, archive | Set or checked by the operation | Create: not applicable. Rename: filtered lookup. Archive: filtered update | Permission for that write | Filters do not validate `SaveChanges` |
 | Direct SQL, reports, other programs | Must be written into the SQL or enforced by the database | Same | Permission for that path | Review separately |
 
 Filters are also not the only way to build this:
@@ -320,7 +320,7 @@ They have limits. They describe these queries and commands, on SQLite, in an app
 3. List the entity types that hold tenant data and have no tenant filter, starting with children of a filtered parent. Check that EF Core's warning about required navigations is not being filtered out of your logs, and look for it.
 4. Add a second tenant to your test data, with active and deleted rows in both.
 5. Test a caller with no membership, a tenant the caller does not belong to, an ambiguous choice, and tenant claims from an identity you do not trust. Each should be refused before a query runs.
-6. Review writes, direct SQL, and set-based commands separately. For each one, say what checks ownership.
+6. Review writes, direct SQL, and set-based commands separately. For each one, say what checks ownership. Then search for `FindAsync`, `GetDatabaseValuesAsync`, and `ReloadAsync`, and say what establishes that the row still belongs to the tenant and may be shown.
 7. When a result is unclear, read the generated SQL. Do not log real tenant data or parameter values to do it.
 8. If you target a newer EF Core version than the one you tested, rerun the two-tenant tests on it.
 
