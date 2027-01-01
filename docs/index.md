@@ -168,9 +168,9 @@ The goal is to make the reasoning visible—not to prove that one framework or a
 
 The [2026-12-06 implementation-currentness review](getting-started/implementation-currentness-review-2026-12-06.md) retains the deliberately reviewed **teaching snapshots** AsiBackbone `v7.0.0` and NCAT `v2.11.2`, after examining published releases AsiBackbone `v7.5.7` and NCAT `v2.11.13`, with ReferenceApplication `v1.0.5` as current integration evidence. These are **not** recommendations to install older packages in new production applications. For current implementation releases and migration guidance, use the [AsiBackbone releases](https://github.com/AsiBackbone/AsiBackbone/releases/latest) and [NCAT releases](https://github.com/AsiBackbone/NetCoreApplicationTemplate/releases/latest). The [compatibility/API boundary](getting-started/asibackbone-7-api-boundary.md) documents the selected teaching contracts. Recent publications include:
 
+- [From Writing Code to Directing AI Agent Sprints: What Stays the Developer's Job?](articles/2027/from-writing-code-to-directing-ai-agent-sprints.md)
 - [Your EF Core Query Filter Hides Deleted Rows. Does It Still Isolate Tenants?](articles/2026/ef-core-query-filters-soft-delete-tenant-isolation.md)
 - [Your ASP.NET Core Request Timed Out. Did the Work Stop?](articles/2026/aspnet-core-request-timeout-does-not-stop-work.md)
-- [Your EF Core InMemory Test Passed. What Did It Prove?](articles/2026/ef-core-inmemory-test-what-it-proves.md)
 
 New publications are announced in the [RSS feed](https://asibackbone.github.io/Learning/feed.xml).
 
