@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "account": "jackdaw-patio",
-  "cursorSha": "53a6ec96cc96126eb0608c8ebb7ed1a2507cf747",
+  "cursorSha": "8abe7d2238623120fe4bc7f0570ad3cd10d8e32f",
   "receipts": {
     "https://asibackbone.github.io/Learning/articles/2026/validate-ai-tool-call-before-execution.html": {
       "sourceBlobSha": "95c90751f6ee686961e8c82e83f857598838e6a6",
@@ -187,6 +187,11 @@
       "sourceBlobSha": "e9a67317bce4b360d727e21ec5416952bee6e666",
       "postId": "2138322108895613309",
       "postedAtUtc": "2026-12-30T17:11:33.6896547+00:00"
+    },
+    "https://asibackbone.github.io/Learning/articles/2027/from-writing-code-to-directing-ai-agent-sprints.html": {
+      "sourceBlobSha": "37a58e87aa371c8938852228e824b0bab8ab4d5e",
+      "postId": "2139009637433106679",
+      "postedAtUtc": "2027-01-01T14:43:33.2716511+00:00"
     }
   },
   "deferredPublications": {}
