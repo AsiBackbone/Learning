@@ -180,7 +180,7 @@ The middle column can grow as tools improve. The approval boundary is explicit: 
 | Engineering lead or architect | Usually technical direction, design boundaries, and delivery risk | Sets constraints, divides work, judges tradeoffs | A lead also develops people, and agents are not people to develop |
 | Reviewer | An independent judgment on a change | Reads what the agents produce | Noor shaped the work, so someone else should approve it |
 
-In Scrum's own terms, Noor is still a Developer who uses powerful tools. In everyday terms, the new part of the job is closest to an engineering lead's. Agents do not fill any Scrum role: the guide describes a team of people, and Scrum.org's [material on AI](https://www.scrum.org/learning-series/scrum-and-artificial-intelligence/ai-and-the-scrum-accountabilities) says that adding an AI "teammate" does not change who is accountable.
+In Scrum's own terms, Noor is still a Developer who uses powerful tools. In everyday terms, the new part of the job is closest to an engineering lead's. Agents do not fill any Scrum role: the guide describes a team of people, and adding an agent does not change which of them is accountable.
 
 ### Will agile become more common?
 
