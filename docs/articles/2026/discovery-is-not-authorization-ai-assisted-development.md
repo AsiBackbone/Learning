@@ -398,6 +398,8 @@ When later evidence changes that choice, [Architecture Decision Record Lifecycle
 
 [Why an AI Tool Call Is a Proposal, Not Authority](why-ai-tool-call-is-only-a-proposal.md) makes the same argument inside an application: a well-formed proposal from a model does not grant the authority to carry it out.
 
+[From Writing Code to Directing AI Agent Sprints: What Stays the Developer's Job?](../2027/from-writing-code-to-directing-ai-agent-sprints.md) looks at the wider role: how a developer who directs several agents divides work, reviews it, and stays accountable for what ships.
+
 ### Related Work
 
 - GitHub's [issue dependencies](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-issue-dependencies) documentation describes marking issues as blocked by or blocking other issues.

@@ -1279,6 +1279,32 @@ Those pages place query filters among other enforcement points, explain data-acc
 
 Lead to Where Should Authorization Live in a .NET Application? for placing the archive decision, Passing Authentication Does Not Make Input Trustworthy for tenant selection, Your EF Core InMemory Test Passed. What Did It Prove? for the test environment, and Data-Access Boundaries and Transaction Reasoning with EF Core for the wider boundary.
 
+### 40. From Writing Code to Directing AI Agent Sprints: What Stays the Developer's Job?
+
+- **Priority:** P1
+- **Level:** Beginner to intermediate
+- **Implementation issue:** [#591](https://github.com/AsiBackbone/Learning/issues/591)
+- **Publication:** [Published January 1, 2027](../docs/articles/2027/from-writing-code-to-directing-ai-agent-sprints.md)
+- **Permanent slug:** `from-writing-code-to-directing-ai-agent-sprints`
+
+#### Reader / search problem
+
+AI coding agents can plan, implement, test, and open pull requests. What is left for the developer, is that person now a Scrum Master for agents, and which decisions should not be delegated?
+
+#### Existing Learning support
+
+- [Discovery Is Not Authorization: Using GitHub Issues to Govern AI-Assisted Development](../docs/articles/2026/discovery-is-not-authorization-ai-assisted-development.md)
+- [A Passing Agent Diff Is Not Project Authority](../docs/articles/2026/a-passing-agent-diff-is-not-project-authority.md)
+- [Why an AI Tool Call Is a Proposal, Not Authority](../docs/articles/2026/why-ai-tool-call-is-only-a-proposal.md)
+
+#### Article / curriculum distinction
+
+Those articles cover the scope of one issue, the evidence behind one pull request, and tool calls inside an application. This article covers the developer's role, team responsibilities, and plausible adoption scenarios. It must label forecasts, avoid productivity and job-displacement claims that its sources do not support, and not present the illustrative sprint as a proven process.
+
+#### Natural deeper path
+
+Lead to Discovery Is Not Authorization for writing bounded work orders, A Passing Agent Diff Is Not Project Authority for what automated checks miss, Why an AI Tool Call Is a Proposal, Not Authority for the runtime version of the boundary, and How to Test That a Denied Operation Never Executes for checking effects instead of responses.
+
 ---
 
 ## Promotion and Publication Workflow

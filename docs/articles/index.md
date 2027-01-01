@@ -10,6 +10,7 @@ AsiBackbone Learning articles are standalone technical arguments written for dir
 
 | If you are interested in... | Start with |
 | --- | --- |
+| Developers who direct AI coding agents instead of writing most of the code, an agent-directed sprint from backlog to deployment, agile versus Scrum, whether a developer becomes a Scrum Master for agents, which decisions stay with people, review as the bottleneck, tests that share a gap in the specification, three adoption scenarios through 2029, and how junior developers learn when agents take the small tasks | [From Writing Code to Directing AI Agent Sprints: What Stays the Developer's Job?](2027/from-writing-code-to-directing-ai-agent-sprints.md) |
 | An archive view that lifts EF Core query filters and shows another tenant's deleted rows, soft deletion versus tenant scope versus authorization, `IgnoreQueryFilters` with and without EF Core 10 filter names, a second `HasQueryFilter` that replaces the first, the older-version bypass that restores the tenant predicate, a tenant value captured in the cached model, required navigations that hide a missing filter, what `FromSql`, `FindAsync`, `ExecuteUpdateAsync`, and `SaveChangesAsync` do with filters, and testing with two tenants | [Your EF Core Query Filter Hides Deleted Rows. Does It Still Isolate Tenants?](2026/ef-core-query-filters-soft-delete-tenant-isolation.md) |
 | A client that gives up while the downstream call keeps running, `HttpContext.RequestAborted`, disconnects versus request timeouts versus dependency budgets versus host shutdown, passing a request's token to the work it owns, linked cancellation tokens, `Task.WaitAsync` canceling a wait and not the task, one read shared by several callers, whether rate-limiter queue time counts against a request timeout, and why a timed-out write has an unknown outcome | [Your ASP.NET Core Request Timed Out. Did the Work Stop?](2026/aspnet-core-request-timeout-does-not-stop-work.md) |
 | A repository test that passes on the EF Core InMemory provider although the row it saves breaks a foreign key, EF Core InMemory versus SQLite in memory, `Data Source=:memory:` connection lifetime, one database per test, asserting through a fresh context, a `HasMaxLength` limit that SQLite ignores and PostgreSQL enforces, and choosing a unit double, a relational database, or the deployed provider from the rule being tested | [Your EF Core InMemory Test Passed. What Did It Prove?](2026/ef-core-inmemory-test-what-it-proves.md) |
@@ -71,6 +72,16 @@ https://asibackbone.github.io/Learning/articles/<year>/<slug>.html
 Once released, that URL is treated as permanent. Reorganizing tutorials, architecture pages, security material, or other curriculum content does not move an article.
 
 The Learning site is the canonical publication host. Cross-posted copies should point back to the Learning article when the external platform supports canonical attribution.
+
+## 2027 Archive
+
+### [From Writing Code to Directing AI Agent Sprints: What Stays the Developer's Job?](2027/from-writing-code-to-directing-ai-agent-sprints.md)
+
+**Christopher D. Cavell** · **January 1, 2027**
+
+Three AI agents deliver an endpoint, a screen change, and tests by lunchtime, and every check is green, yet one member can cancel another member's reservation. This beginner-to-intermediate article uses that small feature to examine a plausible near-term shift: writing code may stop being a developer's primary responsibility, while defining intent, setting boundaries, verifying results, and answering for what ships become more of the job. It walks through an agent-directed sprint with a named person at each decision, separates agile, Scrum, and the Scrum Master, Product Owner, developer, and engineering lead responsibilities, and summarizes dated research with its limits. It then covers safeguards, failure modes, three scenarios through 2029 with prerequisites and counterexamples, and how junior developers can still learn. Claims are labeled as observed, forecast, or speculation, and a short tested C# example shows two proposals that pass the same four tests, only one of which checks ownership.
+
+Permanent URL: `https://asibackbone.github.io/Learning/articles/2027/from-writing-code-to-directing-ai-agent-sprints.html`
 
 ## 2026 Archive
 
